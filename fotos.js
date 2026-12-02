@@ -17,11 +17,13 @@
       tip: 'Zwei bis drei Schritte zurückgehen. Der ganze beschädigte Bereich ist im Bild und man erkennt, wo er am Auto liegt.' },
     { id: 'det', file: 'Detail Schaden', title: 'Detailfotos Schaden', sketch: 'det', min: 1, max: 15, rank: 6,
       tip: 'Jedes beschädigte Teil einzeln, aus etwa einem halben Meter. Lieber ein Foto mehr als eins zu wenig.' },
+    { id: 'rs', file: 'Schaden Reifen Felge', title: 'Beschädigte Reifen und Felgen', sketch: 'rad', min: 0, max: 6, rank: 6.5, skip: 'Reifen und Felgen sind nicht beschädigt',
+      tip: 'Wurde beim Unfall ein Reifen oder eine Felge beschädigt? Dann jedes beschädigte Rad einzeln fotografieren, nah am Schaden.' },
     { id: 'vor', file: 'Vorschaden', title: 'Vorschäden', sketch: 'vor', min: 0, max: 8, rank: 11, skip: 'Keine Vorschäden sichtbar',
       tip: 'Alte Schäden, die nicht vom Unfall stammen: Kratzer, Dellen, Rost, Steinschläge.' },
-    { id: 'rad', file: 'Felge und Reifen', title: 'Felge und Reifen', sketch: 'rad', min: 1, max: 1, rank: 7, view: 'rad',
+    { id: 'rad', file: 'Felge und Reifen', title: 'Felge und Reifen', sketch: 'rad', min: 0, max: 1, rank: 7, view: 'rad', skip: 'Ohne dieses Foto weiter',
       tip: 'Ein ganzes Rad formatfüllend von der Seite. Felge und Reifen sind komplett im Bild.' },
-    { id: 'reif', file: 'Reifenbeschriftung', title: 'Reifenbeschriftung', sketch: 'reif', min: 1, max: 2, rank: 8, view: 'reifen',
+    { id: 'reif', file: 'Reifenbeschriftung', title: 'Reifenbeschriftung', sketch: 'reif', min: 0, max: 2, rank: 8, view: 'reifen', skip: 'Ohne dieses Foto weiter',
       tip: 'Nah an die Reifenflanke gehen. Marke und Größe sind lesbar, zum Beispiel 205/55 R16. Sind die Reifen hinten anders, bitte ein zweites Foto.' },
     { id: 'inn', file: 'Innenraum vorn links', title: 'Innenraum vorn links', sketch: 'inn', min: 1, max: 1, rank: 9, view: 'innenraum',
       tip: 'Fahrertür öffnen. Sitz, Lenkrad und Armaturenbrett sind im Bild.' },
@@ -35,7 +37,7 @@
 
   var root, bar, backBtn, nextBtn, downloads = null, sampler = null, timer = null;
   var st = fresh();
-  function fresh() { return { screen: 'brief', c: null, idx: 0, photos: {}, start: null, end: null, noPersons: false, err: '', busy: null, issue: null, flash: '' }; }
+  function fresh() { return { screen: 'brief', c: null, idx: 0, photos: {}, start: null, end: null, noPersons: false, err: '', busy: null, issue: null, flash: '', ret: false, bulk: null, aside: [] }; }
 
   /* ---------- Helfer ---------- */
   function h(tag, props, kids) {
@@ -198,24 +200,33 @@
   var VIEWS = ['vorn links', 'vorn rechts', 'hinten links', 'hinten rechts', 'seite', 'front', 'heck', 'innenraum', 'tacho', 'rad', 'reifen', 'detail', 'unklar'];
   function prompt(s) {
     return 'Du prüfst ein Foto für ein Kfz-Schadengutachten. Erwartetes Motiv: "' + s.title + '".\n' +
-      'Bestimme, was das Foto wirklich zeigt. Für Schrägansichten eines Autos (Linkslenker, "links" = Fahrerseite) gilt:\n' +
-      '- vorn links: Fahrzeugfront und Fahrerseite sichtbar, die Front liegt im Bild LINKS, die Seite läuft nach rechts.\n' +
-      '- vorn rechts: Fahrzeugfront und Beifahrerseite sichtbar, die Front liegt im Bild RECHTS.\n' +
-      '- hinten rechts: Heck und Beifahrerseite sichtbar, das Heck liegt im Bild LINKS.\n' +
-      '- hinten links: Heck und Fahrerseite sichtbar, das Heck liegt im Bild RECHTS.\n' +
-      '- rad: ein einzelnes Rad mit Felge füllt das Bild. reifen: Nahaufnahme der Reifenflanke mit der Beschriftung.\n' +
+      'Bestimme, was das Foto wirklich zeigt.\n' +
+      'Zeigt es ein ganzes Auto oder einen großen Teil davon von außen, dann ist ansicht "auto". Prüfe dann genau zwei Dinge:\n' +
+      '1. ende: Welches Ende des Autos ist zu sehen? "front" = Scheinwerfer, Kühlergrill, Motorhaube, Windschutzscheibe. "heck" = Rückleuchten, Kofferraumklappe, Heckscheibe, Auspuff. "keins" = reine Seitenansicht.\n' +
+      '2. ende_im_bild: In welcher Bildhälfte liegt dieses Ende? Bei einer Schrägansicht liegt das Ende auf einer Seite des Bildes und die lange Fahrzeugseite läuft zur anderen Bildseite. "links" oder "rechts"; genau von vorn oder genau von hinten aufgenommen: "mitte".\n' +
+      'Andere Motive: "innenraum" = Blick in den Innenraum. "tacho" = Kombiinstrument mit Kilometerstand. "rad" = ein einzelnes Rad mit Felge füllt das Bild. "reifen" = Nahaufnahme der Reifenflanke mit der Beschriftung. "detail" = Nahaufnahme eines Fahrzeugteils oder Schadens. Sonst "unklar".\n' +
       'Antworte NUR mit einem JSON-Objekt in genau dieser Form:\n' +
-      '{"ansicht":"vorn links|vorn rechts|hinten links|hinten rechts|seite|front|heck|innenraum|tacho|rad|reifen|detail|unklar",' +
+      '{"ansicht":"auto|innenraum|tacho|rad|reifen|detail|unklar","ende":"front|heck|keins","ende_im_bild":"links|rechts|mitte",' +
       '"ganzes_fahrzeug":true,"personen":false,"scharf":true,"km":"","reifen_marke":"","reifen_groesse":""}\n' +
       'reifen_marke und reifen_groesse: nur wenn auf der Reifenflanke lesbar, Hersteller mit Profilname (z. B. "Bridgestone Turanza 6") und Größe mit Tragfähigkeit (z. B. "255/40 R21 102Y"), sonst leer. ' +
       'ganzes_fahrzeug: das Auto ist vollständig im Bild. personen: true NUR, wenn ein Mensch selbst direkt im Bild steht, sitzt oder geht und erkennbar ist. ' +
       'Spiegelungen im Lack, in Scheiben oder Spiegeln, Schatten sowie Hand oder Finger des Fotografen zählen NICHT als Person. ' +
       'scharf: das Hauptmotiv ist scharf und ausreichend hell. km: nur bei einem Foto des Kombiinstruments der abgelesene Kilometerstand als Ziffern, sonst leer.';
   }
+  /* Ansicht aus den Beobachtungen ableiten. Standpunkt vorn links: Front liegt im Bild links. Hinten links: Heck liegt im Bild rechts. */
+  function seenView(r) {
+    var a = String(r.ansicht), e = String(r.ende), p = String(r.ende_im_bild);
+    if (a === 'auto' || VIEWS.indexOf(a) > -1 && VIEWS.indexOf(a) < 7) {
+      if (e === 'front') return p === 'links' ? 'vorn links' : p === 'rechts' ? 'vorn rechts' : 'front';
+      if (e === 'heck') return p === 'links' ? 'hinten rechts' : p === 'rechts' ? 'hinten links' : 'heck';
+      return a === 'auto' ? 'seite' : a;
+    }
+    return VIEWS.indexOf(a) > -1 ? a : 'unklar';
+  }
   /* Urteil nach festen Regeln aus den Feldern; freier Text der KI wird nie angezeigt */
   function judge(s, r) {
     r = r && typeof r === 'object' ? r : {};
-    var seen = VIEWS.indexOf(String(r.ansicht)) > -1 ? String(r.ansicht) : 'unklar';
+    var seen = seenView(r);
     var km = String(r.km == null ? '' : r.km).replace(/[^0-9]/g, '').slice(0, 7);
     if (r.personen === true) return { ok: false, text: 'Auf dem Foto steht eine Person im Bild. Bitte ohne Personen aufnehmen. Ihre Spiegelung im Lack ist kein Problem.' };
     if (r.scharf === false) return { ok: false, text: 'Das Foto ist unscharf oder zu dunkel. Bitte noch einmal aufnehmen.' };
@@ -252,9 +263,12 @@
   }
 
   /* ---------- Aufnahme-Ablauf ---------- */
+  /* Vorschäden sind Pflicht, wenn der Fragebogen einen nicht reparierten Vorschaden nennt */
+  function required(s) { return s.min >= 1 || (s.id === 'vor' && st.c && st.c.vorschaden === 'ja' && st.c.rep !== 'ja'); }
+  function missing() { return SHOTS.filter(function (s) { return required(s) && !list(s.id).length; }); }
   function advance() {
     stopTimer(); st.flash = ''; st.err = '';
-    if (st.idx === SHOTS.length - 1) go('review'); else go('shot', st.idx + 1);
+    if (st.ret || st.idx === SHOTS.length - 1) go('review'); else go('shot', st.idx + 1);
   }
   function accept(s, p, verdict) {
     var ph = list(s.id);
@@ -267,6 +281,60 @@
     st.flash = p.km ? 'Gespeichert. Kilometerstand erkannt: ' + Number(p.km).toLocaleString('de-DE') + ' km' : p.tire ? 'Gespeichert. Reifen erkannt: ' + p.tire : p.check === 'ok' ? 'Geprüft und gespeichert.' : 'Gespeichert.';
     render();
     if (s.max === 1) { stopTimer(); timer = setTimeout(advance, 1100); }
+  }
+
+  /* ---------- Mehrere Fotos auf einmal: prüfen und in die Schritte einsortieren ---------- */
+  var ANY = { title: 'Einordnen' };
+  function slotFor(r) {
+    var seen = seenView(r), byId = {}; SHOTS.forEach(function (s) { byId[s.id] = s; });
+    var free = function (id) { return list(id).length < byId[id].max; };
+    var corner = { 'vorn links': 'vl', 'vorn rechts': 'vr', 'hinten rechts': 'hr', 'hinten links': 'hl' }[seen];
+    if (corner && r.ganzes_fahrzeug !== false && free(corner)) return corner;
+    if (seen === 'tacho' && free('lau') && judge(byId.lau, r).ok) return 'lau';
+    if (seen === 'innenraum' && free('inn')) return 'inn';
+    if (seen === 'reifen' && free('reif') && judge(byId.reif, r).ok) return 'reif';
+    if ((seen === 'rad' || seen === 'reifen') && free('rad')) return 'rad';
+    if (seen === 'detail' || seen === 'rad' || seen === 'reifen') return free('det') ? 'det' : '';
+    if (seen === 'innenraum' || seen === 'tacho') return '';
+    return free('ueb') ? 'ueb' : free('det') ? 'det' : '';
+  }
+  function bulk(files) {
+    var queue = Array.prototype.slice.call(files || [], 0, 40);
+    if (!queue.length || !sampler) return;
+    st.c = loadCase(); st.start = st.start || new Date(); st.end = null;
+    st.bulk = { total: queue.length, done: 0 }; st.aside = []; st.screen = 'bulk'; render(); window.scrollTo(0, 0);
+    var running = 0;
+    function finish() { if (st.screen !== 'bulk') return; st.bulk = null; st.ret = true; go('review'); }
+    function pump() {
+      if (st.screen !== 'bulk') return;
+      if (!queue.length && !running) { finish(); return; }
+      while (running < 3 && queue.length) one(queue.shift());
+    }
+    function one(f) {
+      running++;
+      var end = function () { running--; st.bulk.done++; render(); pump(); };
+      shrink(f, function (p) {
+        sampler.json(prompt(ANY), { images: [p.blob], modelTier: 'quick', cache: false }).then(function (r) {
+          r = r && typeof r === 'object' ? r : {};
+          var why = r.personen === true ? 'Person im Bild' : r.scharf === false ? 'unscharf oder zu dunkel' : '';
+          var id = why ? '' : slotFor(r);
+          if (!id) { st.aside.push({ photo: p, why: why || 'konnte nicht zugeordnet werden' }); end(); return; }
+          var s = SHOTS.filter(function (x) { return x.id === id; })[0], v = judge(s, r);
+          p.check = 'ok'; if (v.km) p.km = v.km; if (v.tire) p.tire = v.tire;
+          list(id).push(p); end();
+        }).catch(function () { st.aside.push({ photo: p, why: 'konnte nicht geprüft werden' }); end(); });
+      }, function () { st.aside.push({ photo: null, why: 'Bild nicht lesbar' }); end(); });
+    }
+    pump();
+  }
+  function viewBulk() {
+    var b = st.bulk || { total: 1, done: 0 };
+    root.appendChild(h('header', {}, [h('h1', { text: 'Fotos werden einsortiert' }), h('p', { text: 'Jedes Foto wird geprüft und dem passenden Schritt zugeordnet. Bitte lassen Sie die Seite geöffnet.' })]));
+    root.appendChild(h('div', { cls: 'card' }, [
+      h('p', { cls: 'checking', role: 'status', text: b.done + ' von ' + b.total + ' Fotos geprüft …' }),
+      h('div', { cls: 'bulkbar' }, [h('i', { style: 'width:' + Math.round(100 * b.done / b.total) + '%' })])
+    ]));
+    setBar(null, '');
   }
   function take(s, files) {
     var queue = Array.prototype.slice.call(files || [], 0, Math.max(1, s.max - (s.max === 1 ? 0 : list(s.id).length)));
@@ -327,15 +395,27 @@
     root.appendChild(h('p', { cls: 'note', text: sampler
       ? 'Jedes Foto wird direkt geprüft. Passt es, geht es von selbst zum nächsten Schritt.'
       : 'Nach jedem Foto geht es von selbst zum nächsten Schritt.' }));
-    setBar(null, 'Los geht’s', function () { st.start = new Date(); st.end = null; st.photos = {}; st.noPersons = false; go('shot', 0); });
+    if (sampler) {
+      var many = h('input', { type: 'file', accept: 'image/*', multiple: '', id: 'team-many', cls: 'vh' });
+      many.addEventListener('change', function () { st.photos = {}; st.noPersons = false; st.start = new Date(); bulk(many.files); });
+      root.appendChild(h('div', { cls: 'card' }, [
+        h('h2', { text: 'Fotos schon gemacht?' }),
+        h('p', { text: 'Wählen Sie alle Fotos auf einmal aus. Sie werden geprüft und automatisch einsortiert. Was fehlt, nehmen Sie danach noch auf.' }),
+        many, h('label', { for: 'team-many', cls: 'btn ghost shoot', text: 'Mehrere Fotos auf einmal hochladen' })
+      ]));
+    }
+    setBar(null, 'Los geht’s', function () { st.start = new Date(); st.end = null; st.photos = {}; st.noPersons = false; st.ret = false; st.aside = []; go('shot', 0); });
   }
 
   function viewShot() {
     var s = SHOTS[st.idx], ph = list(s.id), single = s.max === 1;
     root.appendChild(h('header', {}, [h('h1', { text: s.title }), h('p', { text: s.tip })]));
     if (s.id === 'vor' && st.c.vorschaden === 'ja') {
-      root.appendChild(h('p', { cls: 'note', text: 'Laut Fragebogen: ' + (st.c.wo || 'Vorschaden vorhanden') + (st.c.rep ? ' (repariert: ' + st.c.rep + ')' : '') + '.' }));
+      root.appendChild(h('p', { cls: 'note', text: required(s)
+        ? 'Im Fragebogen steht ein Vorschaden, der nicht repariert ist' + (st.c.wo ? ': ' + st.c.wo : '') + '. Bitte fotografieren Sie ihn, mindestens ein Foto.'
+        : 'Laut Fragebogen: ' + (st.c.wo || 'Vorschaden vorhanden') + ' (repariert). Ist davon noch etwas zu sehen, bitte fotografieren.' }));
     }
+    if (s.id === 'det') root.appendChild(h('p', { cls: 'note', text: 'Sind Reifen oder Felgen beschädigt? Dafür kommt gleich ein eigener Schritt.' }));
     var visual = h('div', { cls: 'shot-visual' }), actions = h('div', { cls: 'shot-actions' });
     var card = h('div', { cls: 'card' }, [visual, actions]);
 
@@ -385,14 +465,37 @@
     root.appendChild(card);
 
     var last = st.idx === SHOTS.length - 1;
-    var label = ph.length >= Math.max(1, s.min) ? (single ? (last ? 'Zur Kontrolle' : 'Weiter') : 'Fertig, weiter') : s.min === 0 ? s.skip : '';
-    setBar(function () { if (st.idx === 0) go('brief'); else go('shot', st.idx - 1); }, label, advance);
+    var toReview = st.ret || last;
+    var label = ph.length >= 1 ? (toReview ? 'Zur Kontrolle' : single ? 'Weiter' : 'Fertig, weiter') : required(s) ? '' : (st.ret ? 'Zur Kontrolle' : s.skip);
+    setBar(function () { if (st.ret) go('review'); else if (st.idx === 0) go('brief'); else go('shot', st.idx - 1); }, label, advance);
   }
 
   function viewReview() {
     var files = fileList();
     var unchecked = files.filter(function (f) { return f.photo.check !== 'ok'; }).length;
+    var open = missing();
+    st.ret = true;
     root.appendChild(h('header', {}, [h('h1', { text: 'Kontrolle' }), h('p', { text: files.length + ' Fotos. Zum Ändern ein Foto antippen.' })]));
+    if (open.length) {
+      var todo = h('div', { cls: 'card' }, [h('h2', { text: open.length === 1 ? 'Ein Foto fehlt noch' : open.length + ' Fotos fehlen noch' })]);
+      open.forEach(function (s) {
+        todo.appendChild(h('button', { type: 'button', cls: 'btn ghost shoot missing', text: s.title + ' aufnehmen', on: { click: function () { go('shot', SHOTS.indexOf(s)); } } }));
+      });
+      root.appendChild(todo);
+    }
+    if (st.aside.length) {
+      var as = h('div', { cls: 'card' }, [h('h2', { text: st.aside.length === 1 ? 'Ein Foto wurde nicht übernommen' : st.aside.length + ' Fotos wurden nicht übernommen' }),
+        h('p', { cls: 'small', text: 'Diese Fotos sind nicht dabei. Sie können sie im passenden Schritt noch einmal aufnehmen.' })]);
+      var ag = h('div', { cls: 'review' });
+      st.aside.forEach(function (a) { ag.appendChild(h('div', { cls: 'rev' }, [a.photo ? h('img', { src: a.photo.url, alt: '' }) : null, h('span', { cls: 'pill', text: a.why })])); });
+      as.appendChild(ag); root.appendChild(as);
+    }
+    var extra = SHOTS.filter(function (s) { return !required(s) && !list(s.id).length; });
+    if (extra.length) {
+      var ex = h('div', { cls: 'card' }, [h('h2', { text: 'Falls vorhanden' })]);
+      extra.forEach(function (s) { ex.appendChild(h('button', { type: 'button', cls: 'linkbtn', text: s.title + ' hinzufügen', on: { click: function () { go('shot', SHOTS.indexOf(s)); } } })); });
+      root.appendChild(ex);
+    }
     var grid = h('div', { cls: 'review' });
     files.forEach(function (f) {
       grid.appendChild(h('button', { type: 'button', cls: 'rev', on: { click: function () { go('shot', SHOTS.indexOf(f.shot)); } } }, [
@@ -408,7 +511,8 @@
       if (st.err) wrap.appendChild(h('p', { cls: 'err', role: 'alert', text: st.err }));
       root.appendChild(wrap);
     }
-    setBar(function () { go('shot', SHOTS.length - 1); }, 'Fotos absenden', function () {
+    setBar(function () { st.ret = false; go('shot', SHOTS.length - 1); }, open.length ? '' : 'Fotos absenden', function () {
+      if (missing().length) return;
       if (unchecked && !st.noPersons) { st.err = 'Bitte erst den Haken setzen.'; render(); return; }
       st.end = new Date();
       if (window.PORTAL_LIVE) {
@@ -475,11 +579,11 @@
   function render() {
     root.textContent = '';
     root.className = 'stack' + (st.screen === 'shot' ? ' shot' : '');
-    ({ brief: viewBrief, shot: viewShot, review: viewReview, done: viewDone })[st.screen]();
+    ({ brief: viewBrief, shot: viewShot, review: viewReview, done: viewDone, bulk: viewBulk })[st.screen]();
     var prog = document.getElementById('team-progress'), inShot = st.screen === 'shot';
     prog.hidden = !inShot;
     if (inShot) {
-      document.getElementById('team-progress-text').textContent = 'Foto ' + (st.idx + 1) + ' von ' + SHOTS.length + (SHOTS[st.idx].min === 0 ? ' · freiwillig' : '');
+      document.getElementById('team-progress-text').textContent = 'Foto ' + (st.idx + 1) + ' von ' + SHOTS.length + (required(SHOTS[st.idx]) ? '' : ' · falls vorhanden');
       var dots = document.getElementById('team-dots'); dots.textContent = '';
       SHOTS.forEach(function (s, i) { dots.appendChild(h('i', { cls: i < st.idx || list(s.id).length ? 'on' : i === st.idx ? 'now' : '' })); });
     }
@@ -509,7 +613,7 @@
     stopTimer();
     st.c = loadCase();
     st.start = st.start || new Date(Date.now() - 6 * 60000); st.photos = {};
-    var jobs = SHOTS.filter(function (s) { return s.id !== 'vor' || st.c.vorschaden === 'ja'; });
+    var jobs = SHOTS.filter(function (s) { return s.id !== 'rs' && (s.id !== 'vor' || st.c.vorschaden === 'ja'); });
     var left = jobs.length;
     jobs.forEach(function (s) { exampleBlob(s, function (p) { list(s.id).push(p); if (--left === 0) go('review'); }); });
   }
@@ -527,6 +631,6 @@
     }
     render();
   }
-  window.__team = { init: init, render: render, demo: demo, judge: judge, shots: SHOTS, sampler: function () { return sampler; },
+  window.__team = { init: init, render: render, demo: demo, judge: judge, seenView: seenView, slotFor: slotFor, bulk: bulk, missing: missing, shots: SHOTS, sampler: function () { return sampler; },
     files: function () { return fileList().map(function (f) { return f.name; }); }, state: function () { return st; }, report: function () { return reportText(fileList()); } };
 })();

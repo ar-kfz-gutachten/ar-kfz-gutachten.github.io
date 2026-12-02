@@ -249,6 +249,10 @@
   .pick { display: grid; gap: 10px; }
   .btn.shoot { display: flex; align-items: center; justify-content: center; text-align: center; }
   .checking { text-align: center; font-weight: 600; }
+  .bulkbar { height: 10px; border-radius: 5px; background: #e3ddd1; overflow: hidden; margin-top: 14px; }
+  .bulkbar i { display: block; height: 100%; background: var(--ink); transition: width .3s; }
+  .btn.missing { margin-top: 10px; border-color: var(--error); color: var(--error); }
+  div.rev { cursor: default; }
   .checking::before {
     content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 10px; vertical-align: -3px;
     border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%;
