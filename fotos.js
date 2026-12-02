@@ -209,7 +209,7 @@
       '{"ansicht":"auto|innenraum|tacho|rad|reifen|detail|unklar","ende":"front|heck|keins","ende_im_bild":"links|rechts|mitte",' +
       '"ganzes_fahrzeug":true,"personen":false,"scharf":true,"km":"","reifen_marke":"","reifen_groesse":""}\n' +
       'reifen_marke und reifen_groesse: nur wenn auf der Reifenflanke lesbar, Hersteller mit Profilname (z. B. "Bridgestone Turanza 6") und Größe mit Tragfähigkeit (z. B. "255/40 R21 102Y"), sonst leer. ' +
-      'ganzes_fahrzeug: das Auto ist vollständig im Bild. personen: true NUR, wenn ein Mensch selbst direkt im Bild steht, sitzt oder geht und erkennbar ist. ' +
+      'ganzes_fahrzeug: true, wenn das Auto im Wesentlichen ganz zu sehen ist (kleine Anschnitte am Bildrand sind in Ordnung); false nur, wenn ein großer Teil des Autos fehlt. personen: true NUR, wenn ein Mensch selbst direkt im Bild steht, sitzt oder geht und erkennbar ist. ' +
       'Spiegelungen im Lack, in Scheiben oder Spiegeln, Schatten sowie Hand oder Finger des Fotografen zählen NICHT als Person. ' +
       'scharf: das Hauptmotiv ist scharf und ausreichend hell. km: nur bei einem Foto des Kombiinstruments der abgelesene Kilometerstand als Ziffern, sonst leer.';
   }
@@ -289,7 +289,7 @@
     var seen = seenView(r), byId = {}; SHOTS.forEach(function (s) { byId[s.id] = s; });
     var free = function (id) { return list(id).length < byId[id].max; };
     var corner = { 'vorn links': 'vl', 'vorn rechts': 'vr', 'hinten rechts': 'hr', 'hinten links': 'hl' }[seen];
-    if (corner && r.ganzes_fahrzeug !== false && free(corner)) return corner;
+    if (corner && free(corner)) return corner;
     if (seen === 'tacho' && free('lau') && judge(byId.lau, r).ok) return 'lau';
     if (seen === 'innenraum' && free('inn')) return 'inn';
     if (seen === 'reifen' && free('reif') && judge(byId.reif, r).ok) return 'reif';
