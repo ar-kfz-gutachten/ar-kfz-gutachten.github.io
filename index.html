@@ -378,8 +378,8 @@
         <p class="err"></p>
       </div>
       <div class="fld" id="w-iban">
-        <label for="iban">IBAN <span class="star">*</span></label>
-        <p class="hint">Damit Ihr Schadenersatz direkt auf Ihr Konto überwiesen werden kann. Die IBAN steht auf Ihrer Bankkarte.</p>
+        <label for="iban">IBAN <span class="opt">(freiwillig)</span></label>
+        <p class="hint">Keine Pflicht. Mit IBAN kommt Ihr Geld nach der Zahlung am schnellsten bei Ihnen an. Sie steht auf Ihrer Bankkarte.</p>
         <input type="text" id="iban" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DE..">
         <p class="err"></p>
       </div>
@@ -857,7 +857,7 @@
     if (step === 1) {
       need('name', d.name.length >= 3, 'Bitte tragen Sie Ihren Vor- und Nachnamen ein.');
       need('telefon', d.telefon.replace(/\D/g, '').length >= 6, 'Bitte tragen Sie Ihre Handynummer ein.');
-      need('iban', d.iban && ibanOk(d.iban), d.iban ? 'Diese IBAN stimmt nicht. Bitte vergleichen Sie Zeichen für Zeichen mit Ihrer Bankkarte.' : 'Bitte tragen Sie Ihre IBAN ein.');
+      need('iban', !d.iban || ibanOk(d.iban), 'Diese IBAN stimmt nicht. Bitte vergleichen Sie Zeichen für Zeichen mit Ihrer Bankkarte. Oder lassen Sie das Feld leer.');
       need('kennz', plateOk(d.kennz), 'Bitte tragen Sie Ihr Kennzeichen ein, zum Beispiel FD AB 123.');
     }
     if (step === 2) {

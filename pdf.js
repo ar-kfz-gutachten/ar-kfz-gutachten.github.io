@@ -172,7 +172,7 @@
     y = sectionBar(doc, y, 'Mandant / Fahrzeug');
     y = field(doc, ML, y, CW, 'Name *', d.name) + 4;
     var y2 = field(doc, ML, y, half, 'Telefon *', d.telefon);
-    field(doc, ML + half + 5, y, half, 'IBAN *', d.iban);
+    field(doc, ML + half + 5, y, half, 'IBAN', d.iban || 'nicht angegeben');
     y = y2 + 4;
     y2 = field(doc, ML, y, half, 'Fahrer', d.fahrer);
     field(doc, ML + half + 5, y, half, 'Kennzeichen Ihres Fahrzeugs *', d.kennz);
