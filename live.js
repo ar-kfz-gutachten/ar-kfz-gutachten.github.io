@@ -125,7 +125,7 @@
       var body = m ? { aktion: 'pruefen', art: 'foto', motiv: m[1] } : { aktion: 'pruefen', art: 'schein' };
       return klein(opt.images[0], m ? 1400 : 1700).then(function (b64) { body.bild = b64; return ruf(body); }).then(function (a) {
         if (a.ok && a.verfuegbar && a.ergebnis) return a.ergebnis;
-        var e = new Error('Prüfung nicht verfügbar'); if (a.ok && !a.verfuegbar) e.code = 'sampling_disabled'; throw e;
+        var e = new Error('Prüfung nicht verfügbar'); if (a.ok && a.dauerhaft) e.code = 'sampling_disabled'; throw e;
       });
     }
   };
