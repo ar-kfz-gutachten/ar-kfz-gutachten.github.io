@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kundenportal A. R. KFZ-Gutachten</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  /* Ein Bildschirm, eine Aufgabe: schmale Spalte, grosse Felder, feste Leiste unten.
+     Farbwelt wie die Instagram-Posts: Anthrazit, Champagner, Serifen-Ueberschrift; Formularflaeche hell, damit sie draussen lesbar bleibt. */
+  :root {
+    color-scheme: light;
+    --bg: #f2efe9;
+    --surface: #ffffff;
+    --field: #f8f6f2;
+    --ink: #17181b;
+    --muted: #5d5a55;
+    --line: #cbc4b7;
+    --brand: #17181b;
+    --brand-deep: #0b0c0e;
+    --accent: #c9b596;
+    --accent-deep: #8a7350;
+    --cream: #f1e7d6;
+    --error: #a3281f;
+    --error-bg: #fbeceb;
+    --ok: #2f6b4a;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --display: "Playfair Display", Georgia, "Times New Roman", serif;
+    --r: 8px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--font); font-size: 18px; line-height: 1.45;
+    display: flex; flex-direction: column;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2 { text-wrap: balance; font-family: var(--display); font-weight: 600; letter-spacing: -.005em; }
+  h1:focus { outline: none; }
+  button, input, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+
+  /* Vorschau-Leiste: nur fuer die Probeansicht, nicht fuer Kunden */
+  .preview {
+    background: #2b2c30; color: var(--cream); border-bottom: 1px solid #000;
+    padding: 8px 16px; font-size: 14px;
+    display: flex; gap: 8px 12px; align-items: center; justify-content: center; flex-wrap: wrap;
+  }
+  .preview b { letter-spacing: .14em; text-transform: uppercase; font-size: 12px; color: var(--accent); }
+  .preview button {
+    border: 1px solid var(--accent); background: transparent; color: var(--cream); border-radius: 999px;
+    padding: 4px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .view { flex: 1; display: flex; flex-direction: column; }
+  .preview .modes { display: inline-flex; border: 1px solid var(--accent); border-radius: 999px; overflow: hidden; }
+  .preview .modes button { border: 0; border-radius: 0; }
+  .preview .modes button[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
+
+  .top {
+    color: #fff; padding: 16px 16px 18px;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 1px, transparent 1px 9px), linear-gradient(180deg, #1c1e22, #0e1014);
+  }
+  .top-in, main, .bar-in { width: 100%; max-width: 560px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img { flex: 0 0 46px; width: 46px; height: 46px; display: block; }
+  .brand div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .brand strong { font-size: 13px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+  .brand span { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
+  .progress { margin-top: 16px; }
+  .progress p { font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+  .dots { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 8px; }
+  .dots i { height: 3px; background: rgba(255,255,255,.22); }
+  .dots i.on { background: var(--accent); }
+  .dots i.now { background: #fff; }
+
+  main { flex: 1; padding: 22px 16px 28px; }
+  .step, .stack { display: flex; flex-direction: column; gap: 22px; }
+  .step > header h1, .stack > header h1 { font-size: 31px; line-height: 1.15; }
+  .step > header p, .stack > header p { color: var(--muted); margin-top: 8px; }
+  .stack > header p.eyebrow { margin: 0 0 6px; color: var(--brand); font-weight: 700; font-size: 15px; letter-spacing: .03em; }
+  .card {
+    background: var(--surface); border-radius: var(--r); padding: 18px 16px;
+    display: flex; flex-direction: column; gap: 20px;
+    border: 1px solid #e3ddd2;
+  }
+  .card > h2 { font-size: 22px; }
+
+  .note { background: #fff; border-left: 3px solid var(--accent-deep); border-radius: 0 6px 6px 0; padding: 12px 14px; }
+  .alert {
+    background: var(--error-bg); border: 2px solid var(--error); color: #6f1712;
+    border-radius: var(--r); padding: 12px 14px; font-weight: 700;
+  }
+
+  /* Felder */
+  .fld { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+  .fld > label, .fld > legend { font-weight: 700; padding: 0; }
+  .fld .star { color: var(--error); }
+  .fld .opt { font-weight: 400; color: var(--muted); font-size: 16px; }
+  .fld .hint { color: var(--muted); font-size: 16px; }
+  .fld legend + .hint { margin-top: -2px; }
+  input[type="text"], input[type="tel"], input[type="date"], input[type="time"], textarea {
+    width: 100%; min-height: 56px; padding: 12px 14px;
+    background: var(--field); border: 2px solid var(--line); border-radius: 6px;
+    font-size: 19px; appearance: none; -webkit-appearance: none;
+  }
+  textarea { min-height: 150px; resize: vertical; line-height: 1.4; }
+  input:focus, textarea:focus { border-color: var(--brand); background: #fff; outline: 3px solid var(--accent-deep); outline-offset: 1px; }
+  .err { color: var(--error); font-weight: 700; font-size: 16px; }
+  .err:empty { display: none; }
+  .bad input[type="text"], .bad input[type="tel"], .bad input[type="date"], .bad textarea, .bad .plate, .bad .pad, .bad .photo-btn { border-color: var(--error); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 420px) { .two { grid-template-columns: 1fr; } }
+
+  /* Kennzeichen als Schild */
+  .plate {
+    display: flex; background: #fff; border: 2px solid #1a1a1a; border-radius: 9px; overflow: hidden;
+    box-shadow: inset 0 0 0 2px #fff;
+  }
+  .plate::before {
+    content: "D"; flex: 0 0 38px; background: #1b4aa0; color: #fff; font-weight: 700; font-size: 14px;
+    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 7px;
+  }
+  .plate input[type="text"] {
+    border: 0; background: transparent; border-radius: 0; min-height: 58px;
+    font-size: 26px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  }
+  .plate input[type="text"]::placeholder { color: #a9b1bf; font-weight: 400; }
+  .plate:focus-within { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+  .plate input:focus { outline: 0; }
+
+  /* Ja/Nein und Auswahl */
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opts label { position: relative; display: block; cursor: pointer; }
+  .opts input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .opts span {
+    display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+    min-height: 56px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 6px;
+    background: var(--field); font-weight: 700;
+  }
+  .opts input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--cream); }
+  .opts input:checked + span::before { content: "✓"; }
+  .opts input:focus-visible + span { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+  .bad .opts span { border-color: var(--error); }
+  .sub { border-left: 4px solid var(--line); padding-left: 14px; display: flex; flex-direction: column; gap: 18px; }
+
+  /* Haken-Zeilen */
+  .tick { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; cursor: pointer; }
+  .tick input { width: 32px; height: 32px; margin: 1px 0 0; accent-color: var(--brand); }
+  .tick span { font-size: 17px; }
+  .fld > label.tick { font-weight: 400; }
+  .bad.tickwrap { background: var(--error-bg); border-radius: 6px; padding: 10px; margin: -10px; }
+
+  /* Fotos */
+  .photo { display: flex; flex-direction: column; gap: 10px; }
+  .photo-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center;
+    min-height: 64px; padding: 10px 14px; border: 2px dashed var(--brand); border-radius: var(--r);
+    background: var(--field); font-weight: 700; color: var(--brand); cursor: pointer;
+  }
+  .photo input:focus-visible + .photo-btn { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+  .photo.has .photo-btn { border-style: solid; border-color: var(--ok); color: var(--ok); background: #eef5f0; }
+  .photo img { max-width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
+
+  /* Rechtstexte */
+  .legal { font-size: 16px; color: #33322f; display: flex; flex-direction: column; gap: 10px; }
+  .scroll {
+    max-height: 300px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    border: 2px solid var(--line); border-radius: 6px; padding: 14px; background: var(--field);
+  }
+  .scroll ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--brand); font-weight: 700; text-decoration: underline; cursor: pointer; text-align: left; }
+
+  /* Unterschrift */
+  .pad-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .pad {
+    width: 100%; aspect-ratio: 5 / 2; display: block; background: #fff;
+    border: 2px solid var(--line); border-radius: var(--r); touch-action: none; cursor: crosshair;
+    background-image: linear-gradient(#b3ab9d, #b3ab9d); background-size: calc(100% - 36px) 2px;
+    background-position: 18px calc(100% - 34px); background-repeat: no-repeat;
+  }
+  .pad-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); font-size: 16px; }
+
+  /* Leiste unten */
+  .bar { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding: 12px 16px; }
+  .bar-in { display: flex; gap: 10px; }
+  .btn {
+    min-height: 58px; border-radius: var(--r); border: 2px solid var(--brand); padding: 10px 18px;
+    font-weight: 600; font-size: 19px; cursor: pointer; line-height: 1.2;
+  }
+  .btn.primary { flex: 1; background: var(--brand); color: var(--cream); }
+  .btn.primary:active { background: var(--brand-deep); }
+  .btn.ghost { background: #fff; color: var(--brand); }
+
+  /* Fertig */
+  .done-mark {
+    width: 64px; height: 64px; border-radius: 50%; background: var(--brand); color: var(--accent);
+    display: grid; place-items: center; font-size: 34px; font-weight: 700;
+  }
+  .steps-list { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; }
+  .files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .files li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .files code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; overflow-wrap: anywhere; }
+  .files button { min-height: 44px; border: 2px solid var(--brand); background: #fff; color: var(--brand); border-radius: 6px; padding: 6px 14px; font-weight: 700; cursor: pointer; }
+  .forhim { border: 1px dashed var(--accent-deep); background: #faf7f1; }
+  .forhim > h2::before { content: "Vorschau · "; color: var(--accent-deep); }
+
+  /* Mitarbeiter-Ansicht */
+  .case {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 78px;
+    text-align: left; background: var(--surface); border: 2px solid var(--line); border-radius: var(--r); padding: 14px 16px; cursor: pointer;
+  }
+  .case-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .case-main span { color: var(--muted); font-size: 16px; }
+  .case-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .chip-plate {
+    display: inline-block; background: #fff; border: 2px solid #1a1a1a; border-left: 10px solid #1b4aa0; border-radius: 5px;
+    padding: 0 8px; font-weight: 700; font-size: 16px; letter-spacing: .05em; white-space: nowrap; color: var(--ink);
+  }
+  .pill { font-size: 13px; background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; color: var(--muted); white-space: nowrap; }
+  .sketch { background: var(--field); border: 2px solid var(--line); border-radius: var(--r); padding: 8px; }
+  .sketch svg { display: block; width: 100%; max-height: 290px; }
+  .photo-btn.again { border-style: solid; background: #fff; }
+  .remind { text-align: center; font-size: 16px; color: var(--muted); }
+  .thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .thumbs.one { grid-template-columns: 1fr; }
+  .thumbs figure { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+  .thumbs img, .rev img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
+  .thumbs.one img { aspect-ratio: auto; }
+  .review { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+  .rev { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .rev code, .tree { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; overflow-wrap: anywhere; }
+  .tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .tree .dir { font-weight: 700; }
+  .tree .lvl { padding-left: 16px; margin-top: 4px; }
+  .tree .file { padding-left: 32px; }
+  .small { font-size: 16px; color: var(--muted); }
+  .shot-visual, .shot-actions { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .status { font-weight: 600; font-size: 16px; }
+  .status:empty { display: none; }
+  .status.ok { color: var(--ok); }
+  .pick { display: grid; gap: 10px; }
+  .btn.shoot { display: flex; align-items: center; justify-content: center; text-align: center; }
+  .checking { text-align: center; font-weight: 600; }
+  .checking::before {
+    content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 10px; vertical-align: -3px;
+    border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%;
+  }
+  @media (prefers-reduced-motion: no-preference) { .checking::before { animation: spin .8s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } } }
+  .flash { text-align: center; font-weight: 600; color: var(--ok); }
+  .linkbtn.center { align-self: center; text-align: center; }
+  .pill.good { background: #eef5f0; border-color: #b7d3c2; color: var(--ok); }
+  .rev .pill { align-self: flex-start; }
+  .example { margin: 0; display: flex; flex-direction: column; gap: 6px; position: relative; }
+  .sketch.corner { position: absolute; top: 8px; right: 8px; width: 88px; padding: 3px; border-width: 1px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .example img { width: 100%; max-height: 300px; object-fit: contain; background: var(--field); border-radius: 6px; border: 1px solid var(--line); display: block; }
+  .example figcaption { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-deep); }
+  .sketch.mini svg { max-height: 150px; }
+  .cta { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .cta > h2 { color: #fff; }
+  .cta p { color: #d9d4cb; }
+  .cta .btn { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+
+  /* Handy quer: der Foto-Schritt passt ohne Scrollen auf einen Bildschirm (Bild links, Bedienung rechts) */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .preview { padding: 3px 12px; gap: 4px 10px; }
+    .preview > span:first-child { display: none; }
+    .preview button { padding: 2px 12px; font-size: 13px; }
+    #view-team .top { padding: 7px 16px 9px; }
+    #view-team .brand { display: none; }
+    #view-team .progress { margin-top: 0; }
+    #view-team .top-in, #view-team .bar-in, #view-team main { max-width: none; }
+    #view-team main { padding: 10px 16px; }
+    #view-team .bar { padding: 6px 16px; }
+    #view-team .btn { min-height: 46px; font-size: 17px; padding: 6px 14px; }
+    .stack.shot { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 8px 18px; align-items: start; align-content: start; }
+    .stack.shot > header { grid-column: 2; }
+    .stack.shot > header h1 { font-size: 22px; }
+    .stack.shot > header p { font-size: 15px; margin-top: 3px; line-height: 1.3; }
+    .stack.shot > .note { grid-column: 2; font-size: 15px; padding: 6px 10px; }
+    .stack.shot > .card { display: contents; }
+    .stack.shot .shot-visual { grid-column: 1; grid-row: 1 / span 4; gap: 8px; }
+    .stack.shot .shot-actions { grid-column: 2; gap: 8px; }
+    .stack.shot .sketch { padding: 4px; }
+    .stack.shot .sketch svg { max-height: 200px; }
+    .stack.shot .sketch.mini svg { max-height: 84px; }
+    .stack.shot .sketch.corner { width: 70px; padding: 2px; }
+    .stack.shot .example figcaption { display: none; }
+    .stack.shot .thumbs.one img { max-height: 200px; object-fit: contain; background: var(--field); }
+    .stack.shot .example img { max-height: 190px; object-fit: contain; background: var(--field); }
+    .stack.shot .thumbs:not(.one) { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .stack.shot .pick { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stack.shot .alert { padding: 8px 10px; font-size: 16px; }
+    .stack.shot .remind { font-size: 14px; text-align: left; }
+  }
+
+  /* Blatt mit der Widerrufsbelehrung */
+  .sheet { position: fixed; inset: 0; background: rgba(11,12,14,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet-in {
+    background: #fff; width: 100%; max-width: 620px; max-height: 92%; border-radius: 16px 16px 0 0;
+    display: flex; flex-direction: column;
+  }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .sheet-head h2 { font-size: 20px; }
+  .sheet-body { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 17px; }
+  .sheet-body h3 { font-size: 18px; margin-top: 6px; }
+  .sheet-body .adr { font-style: italic; }
+  .sheet-body hr { width: 100%; border: 0; border-top: 2px dashed var(--line); margin: 6px 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .step { animation: in .18s ease-out; }
+    @keyframes in { from { transform: translateY(6px); } to { transform: none; } }
+  }
+</style>
+</head>
+<body>
+
+<div class="preview" id="preview">
+  <span><b>Vorschau</b> · Es wird nichts gespeichert oder gesendet.</span>
+  <span class="modes" role="group" aria-label="Ansicht wählen">
+    <button type="button" id="modeKunde" aria-pressed="true">Fragebogen</button>
+    <button type="button" id="modeTeam" aria-pressed="false">Fotos</button>
+  </span>
+  <button type="button" id="demo">Beispiel ausfüllen</button>
+  <button type="button" id="demoFotos" hidden>Beispielfotos einsetzen</button>
+</div>
+
+<div class="view" id="view-kunde">
+<div class="top">
+  <div class="top-in">
+    <div class="brand"><img src="logo.png" alt="AR" width="46" height="46"><div><strong>KFZ-Sachverständiger</strong><span>Abdi Rashid · Fulda</span></div></div>
+    <div class="progress" id="progress" hidden>
+      <p id="progress-text">Schritt 1 von 6</p>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</div>
+
+<main>
+<form id="form" novalidate autocomplete="on">
+
+  <!-- 0 Start -->
+  <section class="step" data-step="0">
+    <header>
+      <h1 tabindex="-1">Unfallschaden melden</h1>
+      <p>Das dauert etwa 5 Minuten. Sie beantworten ein paar Fragen und unterschreiben am Ende mit dem Finger.</p>
+    </header>
+    <div class="card">
+      <h2>Bitte legen Sie bereit</h2>
+      <ol class="steps-list">
+        <li>Ihren Fahrzeugschein</li>
+        <li>Ihre Bankkarte (für die IBAN)</li>
+        <li>Das Kennzeichen des Unfallgegners</li>
+      </ol>
+    </div>
+    <p class="note">Felder mit <span style="color:var(--error);font-weight:700">*</span> brauchen wir unbedingt. Alles andere dürfen Sie frei lassen.</p>
+  </section>
+
+  <!-- 1 Person -->
+  <section class="step" data-step="1" hidden>
+    <header><h1 tabindex="-1">Ihre Angaben</h1></header>
+    <div class="alert" role="alert" hidden></div>
+    <div class="card">
+      <div class="fld" id="w-name">
+        <label for="name">Vor- und Nachname <span class="star">*</span></label>
+        <input type="text" id="name" autocomplete="name" autocapitalize="words">
+        <p class="err"></p>
+      </div>
+      <div class="fld" id="w-telefon">
+        <label for="telefon">Handynummer <span class="star">*</span></label>
+        <input type="tel" id="telefon" autocomplete="tel" inputmode="tel">
+        <p class="err"></p>
+      </div>
+      <div class="fld" id="w-iban">
+        <label for="iban">IBAN <span class="star">*</span></label>
+        <p class="hint">Steht auf Ihrer Bankkarte. Dorthin wird Ihr Schadenersatz überwiesen.</p>
+        <input type="text" id="iban" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DE..">
+        <p class="err"></p>
+      </div>
+      <div class="fld" id="w-kennz">
+        <label for="kennz">Kennzeichen Ihres Fahrzeugs <span class="star">*</span></label>
+        <div class="plate"><input type="text" id="kennz" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FD AB 123"></div>
+        <p class="err"></p>
+      </div>
+      <div class="fld" id="w-fahrer">
+        <label for="fahrer">Wer ist gefahren? <span class="opt">(freiwillig)</span></label>
+        <p class="hint">Nur ausfüllen, wenn nicht Sie selbst gefahren sind oder das Auto geparkt war.</p>
+        <input type="text" id="fahrer" autocapitalize="words">
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 Fahrzeug -->
+  <section class="step" data-step="2" hidden>
+    <header><h1 tabindex="-1">Ihr Fahrzeug</h1></header>
+    <div class="alert" role="alert" hidden></div>
+    <div class="card">
+      <div class="fld" id="w-standort">
+        <label for="standort">In welchem Ort steht das Fahrzeug jetzt? <span class="star">*</span></label>
+        <input type="text" id="standort" autocapitalize="words">
+        <p class="err"></p>
+      </div>
+
+      <fieldset class="fld" id="w-vorschaden">
+        <legend>Hatte das Fahrzeug schon vorher Schäden? <span class="star">*</span></legend>
+        <div class="opts">
+          <label><input type="radio" name="vorschaden" value="nein"><span>Nein</span></label>
+          <label><input type="radio" name="vorschaden" value="ja"><span>Ja</span></label>
+        </div>
+        <p class="err"></p>
+      </fieldset>
+      <div class="sub" data-show="vorschaden=ja" hidden>
+        <div class="fld" id="w-vorschadenWo">
+          <label for="vorschadenWo">Wo am Fahrzeug? <span class="star">*</span></label>
+          <input type="text" id="vorschadenWo" placeholder="z. B. Stoßstange hinten">
+          <p class="err"></p>
+        </div>
+        <fieldset class="fld" id="w-vorschadenRepariert">
+          <legend>Wurde das repariert? <span class="star">*</span></legend>
+          <div class="opts">
+            <label><input type="radio" name="vorschadenRepariert" value="ja"><span>Ja</span></label>
+            <label><input type="radio" name="vorschadenRepariert" value="nein"><span>Nein</span></label>
+          </div>
+          <p class="err"></p>
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="card">
+      <fieldset class="fld" id="w-vollkasko">
+        <legend>Haben Sie eine Vollkasko-Versicherung? <span class="star">*</span></legend>
+        <div class="opts">
+          <label><input type="radio" name="vollkasko" value="nein"><span>Nein</span></label>
+          <label><input type="radio" name="vollkasko" value="ja"><span>Ja</span></label>
+        </div>
+        <p class="err"></p>
+      </fieldset>
+      <div class="sub" data-show="vollkasko=ja" hidden>
+        <div class="fld" id="w-sb">
+          <label for="sb">Selbstbeteiligung in Euro <span class="opt">(falls bekannt)</span></label>
+          <input type="text" id="sb" inputmode="numeric" placeholder="z. B. 500">
+        </div>
+      </div>
+
+      <fieldset class="fld" id="w-rechtsschutz">
+        <legend>Haben Sie eine Rechtsschutz-Versicherung? <span class="star">*</span></legend>
+        <div class="opts">
+          <label><input type="radio" name="rechtsschutz" value="nein"><span>Nein</span></label>
+          <label><input type="radio" name="rechtsschutz" value="ja"><span>Ja</span></label>
+        </div>
+        <p class="err"></p>
+      </fieldset>
+      <div class="sub" data-show="rechtsschutz=ja" hidden>
+        <div class="fld" id="w-rsDetails">
+          <label for="rsDetails">Versicherer und Versicherungsnummer <span class="opt">(falls bekannt)</span></label>
+          <input type="text" id="rsDetails">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <fieldset class="fld" id="w-bezahlt">
+        <legend>Wie wurde das Fahrzeug bezahlt?</legend>
+        <div class="opts">
+          <label><input type="radio" name="bezahlt" value="bar" checked><span>Bar bezahlt</span></label>
+          <label><input type="radio" name="bezahlt" value="geleast"><span>Geleast</span></label>
+          <label><input type="radio" name="bezahlt" value="finanziert"><span>Finanziert</span></label>
+          <label><input type="radio" name="bezahlt" value="sicherungsuebereignet"><span>Sicherungs&shy;übereignet</span></label>
+        </div>
+      </fieldset>
+      <div class="sub" data-show="bezahlt=geleast|finanziert|sicherungsuebereignet" hidden>
+        <div class="fld" id="w-bank">
+          <label for="bank">Bank oder Leasinggesellschaft <span class="star">*</span></label>
+          <input type="text" id="bank">
+          <p class="err"></p>
+        </div>
+        <div class="fld" id="w-vertragsnr">
+          <label for="vertragsnr">Vertragsnummer <span class="star">*</span></label>
+          <p class="hint">Steht im Vertrag oder auf dem Kontoauszug bei der Rate.</p>
+          <input type="text" id="vertragsnr" autocomplete="off">
+          <p class="err"></p>
+        </div>
+      </div>
+
+      <fieldset class="fld" id="w-vorsteuer">
+        <legend>Sind Sie vorsteuerabzugsberechtigt?</legend>
+        <p class="hint">Das gilt meist nur für Firmenfahrzeuge. Wenn Sie unsicher sind, lassen Sie „Nein“ stehen.</p>
+        <div class="opts">
+          <label><input type="radio" name="vorsteuer" value="nein" checked><span>Nein</span></label>
+          <label><input type="radio" name="vorsteuer" value="ja"><span>Ja</span></label>
+        </div>
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- 3 Unfall -->
+  <section class="step" data-step="3" hidden>
+    <header><h1 tabindex="-1">Der Unfall</h1></header>
+    <div class="alert" role="alert" hidden></div>
+    <div class="card">
+      <div class="fld" id="w-unfallort">
+        <label for="unfallort">Unfallort und Straße <span class="star">*</span></label>
+        <input type="text" id="unfallort" placeholder="z. B. Fulda, Leipziger Straße">
+        <p class="err"></p>
+      </div>
+      <div class="two">
+        <div class="fld" id="w-unfalltag">
+          <label for="unfalltag">Unfalltag <span class="star">*</span></label>
+          <input type="date" id="unfalltag">
+          <p class="err"></p>
+        </div>
+        <div class="fld" id="w-unfallzeit">
+          <label for="unfallzeit">Uhrzeit <span class="opt">(ungefähr)</span></label>
+          <input type="time" id="unfallzeit">
+        </div>
+      </div>
+      <div class="fld" id="w-schilderung">
+        <label for="schilderung">Was ist passiert? <span class="star">*</span></label>
+        <p class="hint">Zwei bis drei Sätze genügen.</p>
+        <textarea id="schilderung" rows="5"></textarea>
+        <p class="err"></p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Unfallgegner</h2>
+      <div class="fld" id="w-kennzGegner">
+        <label for="kennzGegner">Kennzeichen des Unfallgegners <span class="star">*</span></label>
+        <div class="plate"><input type="text" id="kennzGegner" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FD XY 987"></div>
+        <p class="err"></p>
+      </div>
+      <div class="fld" id="w-versGegner">
+        <label for="versGegner">Versicherung des Unfallgegners <span class="opt">(falls bekannt)</span></label>
+        <input type="text" id="versGegner">
+      </div>
+      <div class="fld" id="w-schadennr">
+        <label for="schadennr">Schadennummer <span class="opt">(falls bekannt)</span></label>
+        <input type="text" id="schadennr" autocomplete="off">
+      </div>
+    </div>
+    <div class="card">
+      <h2>Zeugen und Polizei <span class="opt" style="font-weight:400;color:var(--muted);font-size:16px">(freiwillig)</span></h2>
+      <div class="fld" id="w-zeugen">
+        <label for="zeugen">Name und Anschrift von Zeugen</label>
+        <input type="text" id="zeugen">
+      </div>
+      <div class="fld" id="w-polizei">
+        <label for="polizei">Polizeidienststelle und Aktenzeichen</label>
+        <input type="text" id="polizei">
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 Fahrzeugschein -->
+  <section class="step" data-step="4" hidden>
+    <header>
+      <h1 tabindex="-1">Fahrzeugschein fotografieren</h1>
+      <p>Bitte legen Sie den Fahrzeugschein (Zulassungsbescheinigung Teil I) aufgeklappt auf einen Tisch. Die Schrift muss gut lesbar sein.</p>
+    </header>
+    <div class="alert" role="alert" hidden></div>
+    <div class="card">
+      <figure class="example">
+        <img src="beispiele/schein.jpg" alt="Beispielfoto: aufgeklappter Fahrzeugschein">
+        <figcaption>Vorderseite: aufgeklappt, alle Fahrzeugdaten lesbar</figcaption>
+      </figure>
+      <div class="fld photo" id="w-scheinVorn">
+        <input type="file" accept="image/*" id="scheinVorn" class="vh">
+        <label class="photo-btn" for="scheinVorn">Vorderseite fotografieren <span class="star">*</span></label>
+        <img alt="Vorschau Fahrzeugschein Vorderseite" hidden>
+        <p class="status" role="status"></p>
+        <p class="err"></p>
+        <button type="button" class="linkbtn force" data-force="scheinVorn" hidden>Das Foto stimmt, trotzdem verwenden</button>
+      </div>
+      <div class="fld photo" id="w-scheinHinten">
+        <input type="file" accept="image/*" id="scheinHinten" class="vh">
+        <label class="photo-btn" for="scheinHinten">Rückseite fotografieren <span class="star">*</span></label>
+        <img alt="Vorschau Fahrzeugschein Rückseite" hidden>
+        <p class="status" role="status"></p>
+        <p class="err"></p>
+        <button type="button" class="linkbtn force" data-force="scheinHinten" hidden>Das Foto stimmt, trotzdem verwenden</button>
+      </div>
+      <label class="tick">
+        <input type="checkbox" id="scheinSpaeter">
+        <span>Ich habe den Fahrzeugschein gerade nicht dabei und schicke die Fotos später.</span>
+      </label>
+    </div>
+  </section>
+
+  <!-- 5 Vollmacht -->
+  <section class="step" data-step="5" hidden>
+    <header>
+      <h1 tabindex="-1">Vollmacht für Ihren Rechtsanwalt</h1>
+      <p id="vm-kurz"></p>
+    </header>
+    <div class="alert" role="alert" hidden></div>
+    <div class="card">
+      <dl class="kv">
+        <dt>Rechtsanwalt</dt><dd id="vm-ra"></dd>
+        <dt>In Sachen</dt><dd id="vm-sachen"></dd>
+        <dt>Wegen</dt><dd id="vm-wegen"></dd>
+      </dl>
+      <div class="scroll legal" id="vm-text" tabindex="0" aria-label="Wortlaut der Vollmacht"></div>
+      <div class="fld pad-wrap" id="w-sigVollmacht">
+        <label for="padVollmacht">Bitte hier mit dem Finger unterschreiben <span class="star">*</span></label>
+        <canvas class="pad" id="padVollmacht" aria-label="Unterschriftsfeld Vollmacht"></canvas>
+        <div class="pad-foot"><span class="ortdatum"></span><button type="button" class="linkbtn" data-clear="padVollmacht">Löschen und neu unterschreiben</button></div>
+        <p class="err"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 Auftrag -->
+  <section class="step" data-step="6" hidden>
+    <header>
+      <h1 tabindex="-1">Gutachten beauftragen</h1>
+      <p id="au-kurz"></p>
+    </header>
+    <div class="alert" role="alert" hidden></div>
+    <div class="card">
+      <h2>Auftrag und Abtretung</h2>
+      <div class="legal" id="au-text"></div>
+    </div>
+    <div class="card">
+      <h2>Bitte bestätigen</h2>
+      <div class="fld tickwrap" id="w-okDatenschutz">
+        <label class="tick"><input type="checkbox" id="okDatenschutz"><span id="t-datenschutz"></span></label>
+        <p class="err"></p>
+      </div>
+      <p><strong id="t-wr-hinweis"></strong> <button type="button" class="linkbtn" id="openBelehrung">Widerrufsbelehrung lesen</button></p>
+      <div class="fld tickwrap" id="w-okWiderrufErhalten">
+        <label class="tick"><input type="checkbox" id="okWiderrufErhalten"><span id="t-wr-erhalten"></span></label>
+        <p class="err"></p>
+      </div>
+      <div class="fld tickwrap" id="w-okSofort">
+        <label class="tick"><input type="checkbox" id="okSofort"><span id="t-wr-sofort"></span></label>
+        <p class="err"></p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="fld pad-wrap" id="w-sigFragebogen">
+        <label for="padFragebogen">Bitte hier mit dem Finger unterschreiben <span class="star">*</span></label>
+        <canvas class="pad" id="padFragebogen" aria-label="Unterschriftsfeld Auftrag"></canvas>
+        <div class="pad-foot"><span class="ortdatum"></span><button type="button" class="linkbtn" data-clear="padFragebogen">Löschen und neu unterschreiben</button></div>
+        <p class="err"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 Fertig -->
+  <section class="step" data-step="7" hidden>
+    <header>
+      <div class="done-mark" aria-hidden="true">✓</div>
+      <h1 tabindex="-1" style="margin-top:14px">Vielen Dank, alles ist angekommen.</h1>
+      <p>Ihre Angaben und Unterschriften sind gespeichert.</p>
+    </header>
+    <div class="card cta">
+      <h2>Jetzt noch die Fotos</h2>
+      <p>Etwa 12 Fotos vom Fahrzeug, rund 5 Minuten. Sie werden Schritt für Schritt geführt.</p>
+      <button type="button" class="btn" id="toPhotos">Fotos jetzt aufnehmen</button>
+      <p style="font-size:16px">Steht das Auto nicht bei Ihnen? Dann macht unser Mitarbeiter die Fotos bei der Besichtigung.</p>
+    </div>
+    <div class="card">
+      <h2>So geht es weiter</h2>
+      <ol class="steps-list">
+        <li>Wir prüfen Ihre Angaben und melden uns bei Ihnen.</li>
+        <li>Sie erhalten Ihre unterschriebenen Unterlagen als PDF.</li>
+        <li>Rechtsanwalt Gaspar kümmert sich um die Regulierung mit der Versicherung.</li>
+      </ol>
+      <p class="hint" style="color:var(--muted);font-size:16px">Fragen? Mobil 01738522037 oder info@ar-kfz-gutachten.de</p>
+      <p style="font-size:16px"><button type="button" class="linkbtn" id="wrStart">Vertrag widerrufen</button></p>
+      <div class="note" id="wrBox" hidden>
+        <p id="wrText">Möchten Sie den Gutachtenauftrag wirklich widerrufen?</p>
+        <p style="margin-top:10px"><button type="button" class="btn ghost" id="wrConfirm">Widerruf bestätigen</button></p>
+      </div>
+    </div>
+    <div class="card forhim">
+      <h2>Das landet bei dir im Fall-Ordner</h2>
+      <ul class="files" id="files"></ul>
+      <p id="dlNote" style="font-size:16px;color:var(--muted)"></p>
+      <p><button type="button" class="linkbtn" id="restart">Noch einmal von vorn</button></p>
+    </div>
+  </section>
+
+</form>
+</main>
+
+<div class="bar" id="bar">
+  <div class="bar-in">
+    <button type="button" class="btn ghost" id="back" hidden>Zurück</button>
+    <button type="button" class="btn primary" id="next">Jetzt starten</button>
+  </div>
+</div>
+</div>
+
+<div class="view" id="view-team" hidden>
+  <div class="top">
+    <div class="top-in">
+      <div class="brand"><img src="logo.png" alt="AR" width="46" height="46"><div><strong>KFZ-Sachverständiger</strong><span>Abdi Rashid · Fulda</span></div></div>
+      <div class="progress" id="team-progress" hidden>
+        <p id="team-progress-text"></p>
+        <div class="dots" id="team-dots" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+  <main class="stack" id="team-main"></main>
+  <div class="bar" id="team-bar" hidden>
+    <div class="bar-in">
+      <button type="button" class="btn ghost" id="team-back">Zurück</button>
+      <button type="button" class="btn primary" id="team-next"></button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head"><h2 id="sheetTitle">Widerrufsbelehrung</h2><button type="button" class="btn ghost" id="sheetClose" style="min-height:46px;font-size:17px">Schließen</button></div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<script src="konfig.js"></script>
+<script src="live.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="texts.js"></script>
+<script src="pdf.js"></script>
+<script src="fotos.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.PORTAL_TEXTE, P = window.PORTAL_PDF;
+  var $ = function (id) { return document.getElementById(id); };
+  var TITLES = ['', 'Ihre Angaben', 'Ihr Fahrzeug', 'Der Unfall', 'Fahrzeugschein', 'Vollmacht', 'Auftrag und Unterschrift'];
+  var LAST = 6, DONE = 7;
+  var TEXT_IDS = ['name', 'telefon', 'iban', 'kennz', 'fahrer', 'standort', 'vorschadenWo', 'sb', 'rsDetails', 'bank', 'vertragsnr',
+    'unfallort', 'unfalltag', 'unfallzeit', 'schilderung', 'kennzGegner', 'versGegner', 'schadennr', 'zeugen', 'polizei'];
+  var RADIOS = ['vorschaden', 'vorschadenRepariert', 'vollkasko', 'rechtsschutz', 'bezahlt', 'vorsteuer'];
+  var state = { step: 0, photos: { scheinVorn: null, scheinHinten: null }, vorgang: '', signedAt: null };
+  var pads = {};
+
+  /* ---------- kleine Helfer ---------- */
+  function val(id) { return ($(id).value || '').trim(); }
+  function radio(name) { var el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; }
+  function setRadio(name, v) { var el = document.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (el) el.checked = true; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function dateText(d) { return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear(); }
+  function isoToText(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; }
+  function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+
+  function ibanClean(v) { return v.replace(/\s+/g, '').toUpperCase(); }
+  function ibanOk(v) {
+    v = ibanClean(v);
+    if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v)) return false;
+    if (v.slice(0, 2) === 'DE' && v.length !== 22) return false;
+    var r = v.slice(4) + v.slice(0, 4), m = 0;
+    for (var i = 0; i < r.length; i++) {
+      var c = r.charCodeAt(i);
+      var part = c >= 65 ? String(c - 55) : r.charAt(i);
+      for (var j = 0; j < part.length; j++) m = (m * 10 + (part.charCodeAt(j) - 48)) % 97;
+    }
+    return m === 1;
+  }
+  function ibanPretty(v) { return ibanClean(v).replace(/(.{4})/g, '$1 ').trim(); }
+  function plateOk(v) { return /[A-ZÄÖÜ]/i.test(v) && /\d/.test(v) && v.replace(/[^A-Za-zÄÖÜäöü0-9]/g, '').length >= 3; }
+
+  /* ---------- Unterschriftsfeld ---------- */
+  function Pad(canvas, onChange) {
+    var self = this;
+    this.c = canvas; this.ctx = canvas.getContext('2d'); this.strokes = []; this.cur = null; this.onChange = onChange;
+    function pt(e) { var r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
+    canvas.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+      self.cur = [pt(e)]; self.strokes.push(self.cur); self.draw();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!self.cur) return;
+      e.preventDefault();
+      self.cur.push(pt(e)); self.draw();
+    });
+    function end() { if (self.cur) { self.cur = null; if (self.onChange) self.onChange(); } }
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') end(); });
+  }
+  Pad.prototype.fit = function () {
+    var r = this.c.getBoundingClientRect();
+    if (!r.width) return;
+    var dpr = window.devicePixelRatio || 1;
+    this.c.width = Math.round(r.width * dpr); this.c.height = Math.round(r.height * dpr);
+    this.draw();
+  };
+  Pad.prototype.paint = function (ctx, w, h, lw) {
+    ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1a3a'; ctx.fillStyle = '#0b1a3a';
+    this.strokes.forEach(function (s) {
+      if (s.length === 1) { ctx.beginPath(); ctx.arc(s[0][0] * w, s[0][1] * h, lw / 2, 0, Math.PI * 2); ctx.fill(); return; }
+      ctx.beginPath(); ctx.moveTo(s[0][0] * w, s[0][1] * h);
+      for (var i = 1; i < s.length; i++) ctx.lineTo(s[i][0] * w, s[i][1] * h);
+      ctx.stroke();
+    });
+  };
+  Pad.prototype.draw = function () {
+    var w = this.c.width, h = this.c.height;
+    this.ctx.clearRect(0, 0, w, h);
+    this.paint(this.ctx, w, h, Math.max(2.2, w / 170));
+  };
+  Pad.prototype.clear = function () { this.strokes = []; this.cur = null; this.draw(); };
+  Pad.prototype.inkLength = function () {
+    var r = this.c.getBoundingClientRect(), sum = 0;
+    this.strokes.forEach(function (s) {
+      for (var i = 1; i < s.length; i++) sum += Math.hypot((s[i][0] - s[i - 1][0]) * r.width, (s[i][1] - s[i - 1][1]) * r.height);
+    });
+    return sum;
+  };
+  Pad.prototype.png = function () {
+    if (!this.strokes.length) return '';
+    var c = document.createElement('canvas'); c.width = 1000; c.height = 400;
+    var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1000, 400);
+    this.paint(ctx, 1000, 400, 6);
+    return c.toDataURL('image/png');
+  };
+
+  /* ---------- Daten einsammeln ---------- */
+  function collect() {
+    var now = state.signedAt || new Date();
+    var d = {};
+    TEXT_IDS.forEach(function (id) { d[id] = val(id); });
+    RADIOS.forEach(function (n) { d[n] = radio(n); });
+    d.iban = d.iban ? ibanPretty(d.iban) : '';
+    d.kennz = d.kennz.toUpperCase(); d.kennzGegner = d.kennzGegner.toUpperCase();
+    if (!d.vorsteuer) d.vorsteuer = 'nein';
+    if (!d.bezahlt) d.bezahlt = 'bar';
+    d.unfalltagText = isoToText(d.unfalltag);
+    var sv = state.photos.scheinVorn, sh = state.photos.scheinHinten;
+    d.scheinVorn = !!sv && sv.status !== 'bad' && sv.status !== 'pending'; d.scheinHinten = !!sh && sh.status !== 'bad' && sh.status !== 'pending';
+    d.scheinGeprueft = !!(sv && sh && sv.status === 'ok' && sh.status === 'ok');
+    d.fin = (sv && sv.fin) || (sh && sh.fin) || '';
+    d.scheinSpaeter = $('scheinSpaeter').checked;
+    d.okDatenschutz = $('okDatenschutz').checked; d.okWiderrufErhalten = $('okWiderrufErhalten').checked; d.okSofort = $('okSofort').checked;
+    d.sigVollmacht = pads.padVollmacht ? pads.padVollmacht.png() : '';
+    d.sigFragebogen = pads.padFragebogen ? pads.padFragebogen.png() : '';
+    d.datumText = dateText(now); d.zeitText = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    d.vorgang = state.vorgang;
+    return d;
+  }
+
+  /* ---------- Pruefung je Schritt ---------- */
+  function checks(step) {
+    var e = [], d = collect();
+    function need(key, ok, msg) { if (!ok) e.push([key, msg]); }
+    if (step === 1) {
+      need('name', d.name.length >= 3, 'Bitte tragen Sie Ihren Vor- und Nachnamen ein.');
+      need('telefon', d.telefon.replace(/\D/g, '').length >= 6, 'Bitte tragen Sie Ihre Handynummer ein.');
+      need('iban', d.iban && ibanOk(d.iban), d.iban ? 'Diese IBAN stimmt nicht. Bitte vergleichen Sie Zeichen für Zeichen mit Ihrer Bankkarte.' : 'Bitte tragen Sie Ihre IBAN ein.');
+      need('kennz', plateOk(d.kennz), 'Bitte tragen Sie Ihr Kennzeichen ein, zum Beispiel FD AB 123.');
+    }
+    if (step === 2) {
+      need('standort', d.standort.length >= 2, 'Bitte tragen Sie den Ort ein, an dem das Fahrzeug steht.');
+      need('vorschaden', !!d.vorschaden, 'Bitte wählen Sie Ja oder Nein.');
+      if (d.vorschaden === 'ja') {
+        need('vorschadenWo', d.vorschadenWo.length >= 3, 'Bitte schreiben Sie kurz, wo der frühere Schaden war.');
+        need('vorschadenRepariert', !!d.vorschadenRepariert, 'Bitte wählen Sie Ja oder Nein.');
+      }
+      need('vollkasko', !!d.vollkasko, 'Bitte wählen Sie Ja oder Nein.');
+      need('rechtsschutz', !!d.rechtsschutz, 'Bitte wählen Sie Ja oder Nein.');
+      if (d.bezahlt !== 'bar') {
+        need('bank', d.bank.length >= 2, 'Bitte tragen Sie die Bank oder Leasinggesellschaft ein.');
+        need('vertragsnr', d.vertragsnr.length >= 2, 'Bitte tragen Sie die Vertragsnummer ein.');
+      }
+    }
+    if (step === 3) {
+      need('unfallort', d.unfallort.length >= 3, 'Bitte tragen Sie den Unfallort ein.');
+      need('unfalltag', !!d.unfalltagText && d.unfalltag <= todayIso(), d.unfalltagText ? 'Der Unfalltag kann nicht in der Zukunft liegen.' : 'Bitte wählen Sie den Unfalltag.');
+      need('schilderung', d.schilderung.length >= 15, 'Bitte beschreiben Sie in ein bis zwei Sätzen, was passiert ist.');
+      need('kennzGegner', plateOk(d.kennzGegner), 'Bitte tragen Sie das Kennzeichen des Unfallgegners ein.');
+    }
+    if (step === 4 && !d.scheinSpaeter) {
+      [['scheinVorn', 'Vorderseite'], ['scheinHinten', 'Rückseite']].forEach(function (k) {
+        var ph = state.photos[k[0]];
+        need(k[0], d[k[0]], !ph ? 'Bitte fotografieren Sie die ' + k[1] + '.' : ph.status === 'pending' ? 'Das Foto wird noch geprüft. Bitte einen Moment warten.' : ph.reason || 'Bitte fotografieren Sie die ' + k[1] + ' noch einmal.');
+      });
+    }
+    if (step === 5) need('sigVollmacht', pads.padVollmacht.inkLength() > 70, 'Bitte unterschreiben Sie im weißen Feld.');
+    if (step === 6) {
+      need('okDatenschutz', d.okDatenschutz, 'Bitte setzen Sie hier einen Haken.');
+      need('okWiderrufErhalten', d.okWiderrufErhalten, 'Bitte setzen Sie hier einen Haken.');
+      need('okSofort', d.okSofort, 'Bitte setzen Sie hier einen Haken. Sonst dürfen wir erst in 14 Tagen beginnen.');
+      need('sigFragebogen', pads.padFragebogen.inkLength() > 70, 'Bitte unterschreiben Sie im weißen Feld.');
+    }
+    return e;
+  }
+  function clearErrors(section) {
+    section.querySelectorAll('.bad').forEach(function (n) { n.classList.remove('bad'); });
+    section.querySelectorAll('.err').forEach(function (n) { n.textContent = ''; });
+    var a = section.querySelector('.alert'); if (a) a.hidden = true;
+  }
+  function showErrors(section, errs) {
+    clearErrors(section);
+    if (!errs.length) return true;
+    errs.forEach(function (x) {
+      var w = $('w-' + x[0]); if (!w) return;
+      w.classList.add('bad');
+      var p = w.querySelector('.err'); if (p) p.textContent = x[1];
+    });
+    var a = section.querySelector('.alert');
+    if (a) { a.textContent = errs.length === 1 ? 'Es fehlt noch eine Angabe. Sie ist rot markiert.' : 'Es fehlen noch ' + errs.length + ' Angaben. Sie sind rot markiert.'; a.hidden = false; }
+    var first = $('w-' + errs[0][0]);
+    if (first) {
+      first.scrollIntoView({ block: 'center', behavior: 'auto' });
+      var f = first.querySelector('input:not([type="file"]), textarea'); if (f) { try { f.focus({ preventScroll: true }); } catch (x) {} }
+    }
+    return false;
+  }
+
+  function tidy() {
+    var s = sectionOf(state.step); if (!s) return;
+    var a = s.querySelector('.alert'); if (a && !s.querySelector('.bad')) a.hidden = true;
+  }
+  function unmark(w) { if (!w) return; w.classList.remove('bad'); var p = w.querySelector('.err'); if (p) p.textContent = ''; tidy(); }
+
+  /* ---------- Schrittwechsel ---------- */
+  function sectionOf(n) { return document.querySelector('.step[data-step="' + n + '"]'); }
+  function show(n, quiet) {
+    state.step = n;
+    document.querySelectorAll('.step').forEach(function (s) { s.hidden = Number(s.dataset.step) !== n; });
+    var inFlow = n >= 1 && n <= LAST;
+    $('progress').hidden = !inFlow;
+    if (inFlow) {
+      $('progress-text').textContent = 'Schritt ' + n + ' von ' + LAST + ' · ' + TITLES[n];
+      document.querySelectorAll('#progress .dots i').forEach(function (dot, i) { dot.classList.toggle('on', i < n); });
+    }
+    $('bar').hidden = n === DONE;
+    $('back').hidden = n === 0;
+    $('next').textContent = n === 0 ? 'Jetzt starten' : n === 5 ? 'Vollmacht erteilen und weiter' : n === LAST ? 'Unterschreiben und absenden' : 'Weiter';
+    if (n === 5) fillVollmacht();
+    if (n === 5 || n === 6) {
+      var d = collect();
+      sectionOf(n).querySelector('.ortdatum').textContent = d.standort + ', ' + dateText(new Date());
+      var p = pads[n === 5 ? 'padVollmacht' : 'padFragebogen'];
+      requestAnimationFrame(function () { p.fit(); });
+    }
+    if (n === DONE) fillDone();
+    window.scrollTo(0, 0);
+    var h = sectionOf(n).querySelector('h1'); if (h && !quiet) { try { h.focus({ preventScroll: true }); } catch (x) {} }
+  }
+  function next() {
+    var n = state.step;
+    if (n >= 1 && n <= LAST && !showErrors(sectionOf(n), checks(n))) return;
+    if (n === LAST) {
+      state.signedAt = new Date();
+      if (window.PORTAL_LIVE) {
+        window.PORTAL_LIVE.sendeFragebogen(collect(), window.__portal.docs(), state.photos).then(function () { clearDraft(); show(DONE); });
+        return;
+      }
+    }
+    show(n + 1);
+  }
+
+  /* ---------- Einblenden von Folgefragen ---------- */
+  function syncCond() {
+    document.querySelectorAll('[data-show]').forEach(function (b) {
+      var parts = b.dataset.show.split('=');
+      b.hidden = parts[1].split('|').indexOf(radio(parts[0])) === -1;
+    });
+  }
+
+  /* ---------- Fahrzeugschein: verkleinern und automatisch pruefen ---------- */
+  var sampler = null;
+  function askSampler() {
+    if (sampler || !window.claude || typeof window.claude.use !== 'function') return;
+    window.claude.use('sample').then(function (ns) {
+      if (!ns || typeof ns.limits !== 'function') return;
+      return ns.limits().then(function (l) { if (l && l.images) sampler = ns; });
+    }).catch(function () {});
+  }
+  var SCHEIN_PROMPT = 'Du prüfst ein Foto, das eine deutsche Zulassungsbescheinigung Teil I (Fahrzeugschein) zeigen soll: Vorder- oder Rückseite des aufgeklappten Dokuments. ' +
+    'Merkmale: Aufdruck "Zulassungsbescheinigung Teil I", nummerierte Felder wie A (amtliches Kennzeichen), B (Erstzulassung), E (Fahrzeug-Identifizierungsnummer), 2.1, 2.2, D.1, ' +
+    'Halterangaben, Siegel der Zulassungsbehörde, Angaben zur nächsten Hauptuntersuchung. Die Zulassungsbescheinigung Teil II (Fahrzeugbrief, DIN-A4-Blatt mit Aufdruck "Teil II") ist NICHT gemeint.\n' +
+    'Auch die Rückseite (Außenseite) desselben Dokuments zählt als zb1: gleiches grün-rötliches Sicherheitspapier, klein gedruckte Erläuterungen der Feldnummern, keine ausgefüllten Fahrzeugdaten.\n' +
+    'Antworte NUR mit einem JSON-Objekt in genau dieser Form:\n{"dokument":"zb1|zb2|anderes_dokument|kein_dokument","seite":"daten|rueckseite","lesbar":true,"kennzeichen":"","fin":""}\n' +
+    'seite: "daten", wenn die aufgeklappte Innenseite mit den ausgefüllten Fahrzeugdaten zu sehen ist, sonst "rueckseite". ' +
+    'lesbar: die Schrift ist scharf und das Dokument vollständig im Bild. kennzeichen: das amtliche Kennzeichen aus Feld A, wenn es auf dieser Seite steht, sonst leer. ' +
+    'fin: die Fahrzeug-Identifizierungsnummer aus Feld E (17 Zeichen), wenn sie auf dieser Seite steht, sonst leer.';
+  function normPlate(v) { return String(v || '').toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g, ''); }
+  /* Urteil nach festen Regeln: richtiges Dokument, lesbar, Kennzeichen passt zum Fragebogen */
+  function judgeSchein(r, kennz, key) {
+    r = r && typeof r === 'object' ? r : {};
+    var read = String(r.kennzeichen == null ? '' : r.kennzeichen).toUpperCase().replace(/[^A-ZÄÖÜ0-9 -]/g, '').trim().slice(0, 12);
+    var fin = String(r.fin == null ? '' : r.fin).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(fin)) fin = '';
+    if (r.dokument === 'zb2') return { ok: false, text: 'Das ist die Zulassungsbescheinigung Teil II (Fahrzeugbrief). Wir brauchen Teil I, den Fahrzeugschein.' };
+    if (r.dokument !== 'zb1') return { ok: false, text: 'Das ist kein Fahrzeugschein. Bitte fotografieren Sie die Zulassungsbescheinigung Teil I.' };
+    if (r.lesbar === false) return { ok: false, text: 'Die Schrift ist nicht gut lesbar. Bitte näher herangehen und ohne Schatten fotografieren.' };
+    if (key === 'scheinVorn' && r.seite === 'rueckseite') return { ok: false, text: 'Das ist die Rückseite. Bitte fotografieren Sie hier die aufgeklappte Seite mit den Fahrzeugdaten.' };
+    if (read && kennz && normPlate(read) !== normPlate(kennz)) {
+      return { ok: false, text: 'Auf dem Fahrzeugschein steht „' + read + '“. Eingetragen haben Sie „' + kennz + '“. Bitte prüfen Sie das Kennzeichen oder das Foto.' };
+    }
+    return { ok: true, fin: fin, plate: !!read };
+  }
+  function scheinUi(key) {
+    var wrap = $('w-' + key), ph = state.photos[key], st = wrap.querySelector('.status'), force = wrap.querySelector('.force');
+    var side = key === 'scheinVorn' ? 'Vorderseite' : 'Rückseite';
+    st.className = 'status'; force.hidden = true;
+    wrap.classList.toggle('has', !!ph && ph.status !== 'bad');
+    wrap.querySelector('.photo-btn').firstChild.textContent = ph ? side + (ph.status === 'bad' ? ' neu aufnehmen ' : ' ist da · neu aufnehmen ') : side + ' fotografieren ';
+    if (!ph) { st.textContent = ''; return; }
+    if (ph.status === 'pending') { st.textContent = 'Foto wird geprüft …'; unmark(wrap); return; }
+    if (ph.status === 'bad') { st.textContent = ''; wrap.classList.add('bad'); wrap.querySelector('.err').textContent = ph.reason; force.hidden = false; return; }
+    unmark(wrap);
+    st.textContent = ph.status === 'ok' ? '✓ Fahrzeugschein erkannt' + (ph.plate ? ', Kennzeichen stimmt' : '') : ph.status === 'forced' ? '✓ Von Ihnen bestätigt' : '';
+    if (ph.status !== 'none') st.className = 'status ok';
+  }
+  var photoRun = 0;
+  function takePhoto(input) {
+    var key = input.id, wrap = $('w-' + key), file = input.files && input.files[0];
+    if (!file) return;
+    var url = URL.createObjectURL(file), img = new Image(), run = ++photoRun;
+    input.value = '';   // damit dieselbe Datei noch einmal gewählt werden kann
+    img.onload = function () {
+      var max = 1800, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      var ph = { data: c.toDataURL('image/jpeg', 0.82), status: sampler ? 'pending' : 'none', run: run };
+      state.photos[key] = ph;
+      var th = wrap.querySelector('img'); th.src = ph.data; th.hidden = false;
+      scheinUi(key);
+      if (!sampler) return;
+      c.toBlob(function (blob) {
+        sampler.json(SCHEIN_PROMPT, { images: [blob], modelTier: 'quick', cache: false }).then(function (r) {
+          if (state.photos[key] !== ph) return;
+          var v = judgeSchein(r, val('kennz').toUpperCase(), key);
+          ph.status = v.ok ? 'ok' : 'bad'; ph.reason = v.text || ''; ph.fin = v.fin || ''; ph.plate = !!v.plate;
+          scheinUi(key);
+        }).catch(function (e) {
+          var code = e && e.code;
+          if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled' || code === 'capability_removed' || code === 'images_unavailable') sampler = null;
+          if (state.photos[key] === ph) { ph.status = 'none'; scheinUi(key); }
+        });
+      }, 'image/jpeg', 0.82);
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      wrap.classList.add('bad'); wrap.querySelector('.err').textContent = 'Dieses Bild konnte nicht gelesen werden. Bitte fotografieren Sie noch einmal.';
+    };
+    img.src = url;
+  }
+
+  /* ---------- Texte in die Seite setzen ---------- */
+  function fillStatic() {
+    $('vm-kurz').textContent = T.vollmacht.kurz;
+    $('vm-ra').textContent = T.RA.name + ', ' + T.RA.strasse + ', ' + T.RA.ort;
+    var box = $('vm-text'), V = T.vollmacht;
+    box.appendChild(el('p', V.kopf + ' ' + T.RA.name + ' ' + V.erteilt));
+    var ol = el('ol'); V.punkte.forEach(function (p) { ol.appendChild(el('li', p)); }); box.appendChild(ol);
+    V.absaetze.forEach(function (p) { box.appendChild(el('p', p)); });
+    var hin = el('p'); hin.appendChild(el('strong', V.hinweisTitel + ' ')); hin.appendChild(document.createTextNode(V.hinweis)); box.appendChild(hin);
+
+    $('au-kurz').textContent = T.auftragKurz;
+    T.auftrag.forEach(function (p) { $('au-text').appendChild(el('p', p)); });
+    $('t-datenschutz').textContent = T.datenschutz;
+    $('t-wr-hinweis').textContent = T.widerrufHinweis;
+    $('t-wr-erhalten').textContent = T.widerrufErhalten;
+    $('t-wr-sofort').textContent = T.widerrufSofort;
+
+    var sb = $('sheetBody');
+    T.belehrung.forEach(function (b) {
+      if (b.h) sb.appendChild(el('h3', b.h)); else if (b.adr) sb.appendChild(el('p', b.adr, 'adr')); else sb.appendChild(el('p', b.p));
+    });
+    sb.appendChild(el('hr'));
+    var M = T.musterformular;
+    sb.appendChild(el('h3', M.titel)); sb.appendChild(el('p', M.intro)); sb.appendChild(el('p', M.adresse, 'adr')); sb.appendChild(el('p', M.erklaerung));
+    M.zeilen.forEach(function (z) { sb.appendChild(el('p', z + ' ____________')); });
+    sb.appendChild(el('p', M.fuss));
+  }
+  function fillVollmacht() {
+    var d = collect();
+    $('vm-sachen').textContent = T.inSachen(d);
+    $('vm-wegen').textContent = T.wegen(d);
+  }
+
+  /* ---------- Fertig-Seite und PDF ---------- */
+  var downloads = null;
+  function askDownloads() {
+    if (downloads || !window.claude || typeof window.claude.use !== 'function') return;
+    window.claude.use('downloads').then(function (ns) { downloads = ns; if (state.step === DONE) fillDone(); }).catch(function () {});
+  }
+  function safeName(s) {
+    return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss')
+      .replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function buildPdf(kind) {
+    if (!window.jspdf || !window.jspdf.jsPDF) return null;
+    var d = collect();
+    return kind === 'vollmacht' ? P.buildVollmacht(window.jspdf.jsPDF, d, T) : P.buildFragebogen(window.jspdf.jsPDF, d, T);
+  }
+  function fillDone() {
+    var d = collect(), who = safeName(d.name) || 'Kunde';
+    var list = [
+      { name: 'Fragebogen Anspruchsteller ' + who + '.pdf', kind: 'fragebogen' },
+      { name: 'Vollmacht ' + who + '.pdf', kind: 'vollmacht' }
+    ];
+    if (state.photos.scheinVorn) list.push({ name: 'Fahrzeugschein vorn.jpg' });
+    if (state.photos.scheinHinten) list.push({ name: 'Fahrzeugschein hinten.jpg' });
+    var ul = $('files'); ul.textContent = '';
+    var canPdf = !!(downloads && window.jspdf && window.jspdf.jsPDF);
+    list.forEach(function (f) {
+      var li = el('li'); li.appendChild(el('code', f.name));
+      if (f.kind && canPdf) {
+        var b = el('button', 'PDF speichern'); b.type = 'button';
+        b.addEventListener('click', function () { savePdf(f); });
+        li.appendChild(b);
+      }
+      ul.appendChild(li);
+    });
+    $('dlNote').textContent = canPdf
+      ? 'Vorgang ' + d.vorgang + '. Die PDFs entstehen aus genau diesen Eingaben.'
+      : 'Vorgang ' + d.vorgang + '. In dieser Ansicht lassen sich die PDFs nicht speichern. Die Muster-PDFs findest du im Chat.';
+  }
+  function savePdf(f) {
+    var doc = buildPdf(f.kind);
+    if (!doc || !downloads) return;
+    downloads.save({ filename: f.name, data: doc.output('blob') }).then(function () {
+      $('dlNote').textContent = f.name + ' wurde gespeichert.';
+    }).catch(function (err) {
+      var code = err && err.code;
+      $('dlNote').textContent = code === 'declined' ? 'Speichern abgebrochen.'
+        : code === 'rate_limited' ? 'Bitte kurz warten und noch einmal tippen.'
+        : 'Speichern ist in dieser Ansicht nicht möglich. Die Muster-PDFs findest du im Chat.';
+    });
+  }
+
+  /* ---------- Entwurf merken (nur Textfelder, nur in diesem Browser) ---------- */
+  var KEY = 'ar-portal-entwurf';
+  function saveDraft() {
+    try {
+      var o = {}; TEXT_IDS.forEach(function (id) { o[id] = $(id).value; }); RADIOS.forEach(function (n) { o['r:' + n] = radio(n); });
+      sessionStorage.setItem(KEY, JSON.stringify(o));
+    } catch (x) {}
+  }
+  function loadDraft() {
+    try {
+      var o = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (!o) return;
+      TEXT_IDS.forEach(function (id) { if (typeof o[id] === 'string') $(id).value = o[id]; });
+      RADIOS.forEach(function (n) { if (o['r:' + n]) setRadio(n, o['r:' + n]); });
+    } catch (x) {}
+  }
+  function clearDraft() { try { sessionStorage.removeItem(KEY); } catch (x) {} }
+
+  function demo() {
+    var d = new Date(); d.setDate(d.getDate() - 4);
+    var iso = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    var v = { name: 'Max Mustermann', telefon: '0151 23456789', iban: 'DE89 3704 0044 0532 0130 00', kennz: 'FD AB 1234', fahrer: '',
+      standort: 'Fulda', vorschadenWo: 'Stoßstange hinten rechts', sb: '500', rsDetails: '', bank: '', vertragsnr: '',
+      unfallort: 'Fulda, Leipziger Straße 100 (Parkplatz)', unfalltag: iso, unfallzeit: '17:45',
+      schilderung: 'Mein Auto stand geparkt auf dem Parkplatz. Der Unfallgegner ist beim Ausparken rückwärts gegen meine hintere rechte Seite gefahren. Er hat seine Schuld vor Ort zugegeben.',
+      kennzGegner: 'HEF XY 987', versGegner: 'Muster Versicherung AG', schadennr: '', zeugen: '', polizei: 'Polizeistation Fulda' };
+    Object.keys(v).forEach(function (k) { $(k).value = v[k]; });
+    setRadio('vorschaden', 'ja'); setRadio('vorschadenRepariert', 'nein'); setRadio('vollkasko', 'ja'); setRadio('rechtsschutz', 'nein');
+    setRadio('bezahlt', 'bar'); setRadio('vorsteuer', 'nein');
+    $('scheinSpaeter').checked = true;
+    syncCond(); saveDraft();
+    if (state.step === 0) show(1);
+  }
+
+  /* ---------- Start ---------- */
+  function init() {
+    state.vorgang = 'AR-' + todayIso().slice(2).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    $('unfalltag').max = todayIso();
+    fillStatic();
+    loadDraft(); syncCond();
+    pads.padVollmacht = new Pad($('padVollmacht'), function () { unmark($('w-sigVollmacht')); });
+    pads.padFragebogen = new Pad($('padFragebogen'), function () { unmark($('w-sigFragebogen')); });
+
+    $('next').addEventListener('click', next);
+    $('back').addEventListener('click', function () { if (state.step > 0) show(state.step - 1); });
+    $('demo').addEventListener('click', demo);
+    $('form').addEventListener('submit', function (e) { e.preventDefault(); });
+    $('form').addEventListener('input', function (e) {
+      var w = e.target.closest ? e.target.closest('.fld') : null;
+      if (w && w.classList.contains('bad') && (e.target.type === 'text' || e.target.type === 'tel' || e.target.type === 'date' || e.target.tagName === 'TEXTAREA') && e.target.value.trim()) unmark(w);
+      saveDraft();
+    });
+    $('form').addEventListener('change', function (e) {
+      if (e.target.type === 'radio') {
+        syncCond();
+        unmark(e.target.closest('.fld'));
+      }
+      if (e.target.type === 'file') takePhoto(e.target);
+      if (e.target.type === 'checkbox' && e.target.checked) unmark(e.target.closest('.fld'));
+      if (e.target.id === 'scheinSpaeter' && e.target.checked) { unmark($('w-scheinVorn')); unmark($('w-scheinHinten')); }
+      saveDraft();
+    });
+    $('iban').addEventListener('blur', function () { if (this.value.trim()) this.value = ibanPretty(this.value); });
+    document.querySelectorAll('[data-clear]').forEach(function (b) { b.addEventListener('click', function () { pads[b.dataset.clear].clear(); }); });
+    window.addEventListener('resize', function () { if (state.step === 5) pads.padVollmacht.fit(); if (state.step === 6) pads.padFragebogen.fit(); });
+
+    var lastFocus = null;
+    $('openBelehrung').addEventListener('click', function () { lastFocus = this; $('sheet').hidden = false; $('sheetClose').focus(); });
+    function closeSheet() { $('sheet').hidden = true; if (lastFocus) lastFocus.focus(); }
+    $('sheetClose').addEventListener('click', closeSheet);
+    $('sheet').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+
+    $('wrStart').addEventListener('click', function () { $('wrBox').hidden = false; });
+    $('wrConfirm').addEventListener('click', function () {
+      var wrBtn = this;
+      if (window.PORTAL_LIVE) {
+        wrBtn.disabled = true;
+        window.PORTAL_LIVE.widerruf().then(function (ok) {
+          $('wrText').textContent = ok ? 'Ihr Widerruf ist eingegangen. Wir bestätigen ihn Ihnen in Kürze.' : 'Das hat gerade nicht geklappt. Bitte versuchen Sie es noch einmal oder schreiben Sie an info@ar-kfz-gutachten.de.';
+          wrBtn.hidden = ok; wrBtn.disabled = false;
+        });
+        return;
+      }
+      $('wrText').textContent = 'Ihr Widerruf ist eingegangen. (Vorschau: Im echten Portal bekommst du jetzt eine Nachricht und der Kunde eine Bestätigung.)';
+      this.hidden = true;
+    });
+    $('restart').addEventListener('click', function () {
+      clearDraft(); $('form').reset(); pads.padVollmacht.clear(); pads.padFragebogen.clear();
+      state.photos = { scheinVorn: null, scheinHinten: null }; state.signedAt = null;
+      document.querySelectorAll('.photo').forEach(function (p) { var i = p.querySelector('img'); i.hidden = true; i.removeAttribute('src'); });
+      scheinUi('scheinVorn'); scheinUi('scheinHinten');
+      $('wrBox').hidden = true; $('wrConfirm').hidden = false; $('wrText').textContent = 'Möchten Sie den Gutachtenauftrag wirklich widerrufen?';
+      syncCond(); show(0);
+    });
+
+    document.querySelectorAll('[data-force]').forEach(function (b) {
+      b.addEventListener('click', function () { var ph = state.photos[b.dataset.force]; if (ph) { ph.status = 'forced'; scheinUi(b.dataset.force); } });
+    });
+    askDownloads(); askSampler();
+    setTimeout(function () { askDownloads(); askSampler(); }, 1500);
+    show(0, true);
+  }
+
+  /* ---------- Umschalter Kunde / Mitarbeiter (nur Vorschau) ---------- */
+  function setMode(team, quiet) {
+    $('view-kunde').hidden = team; $('view-team').hidden = !team;
+    $('demo').hidden = team; $('demoFotos').hidden = !team;
+    $('modeKunde').setAttribute('aria-pressed', String(!team)); $('modeTeam').setAttribute('aria-pressed', String(team));
+    if (team) window.__team.render();
+    else if (state.step === 5) pads.padVollmacht.fit(); else if (state.step === 6) pads.padFragebogen.fit();
+    if (!quiet) { try { location.hash = team ? 'mitarbeiter' : 'kunde'; } catch (x) {} }
+    window.scrollTo(0, 0);
+  }
+
+  window.__portal = {
+    collect: collect, show: show, judgeSchein: judgeSchein, setMode: setMode,
+    pdf: function (kind) { var doc = buildPdf(kind); return doc ? doc.output('datauristring') : ''; },
+    /* unterschriebene Unterlagen fuer das Fall-Paket; leer, solange der Kunde nicht fertig ist */
+    docs: function () {
+      if (!state.signedAt || !window.jspdf || !window.jspdf.jsPDF) return [];
+      var who = safeName(collect().name) || 'Kunde';
+      return [
+        { name: 'Fragebogen Anspruchsteller ' + who + '.pdf', blob: buildPdf('fragebogen').output('blob') },
+        { name: 'Vollmacht ' + who + '.pdf', blob: buildPdf('vollmacht').output('blob') }
+      ];
+    }
+  };
+  init();
+  window.__team.init();
+  $('modeKunde').addEventListener('click', function () { setMode(false); });
+  $('modeTeam').addEventListener('click', function () { setMode(true); });
+  $('demoFotos').addEventListener('click', function () { window.__team.demo(); });
+  $('toPhotos').addEventListener('click', function () { setMode(true); });
+  window.addEventListener('hashchange', function () { setMode(/^#(mitarbeiter|fotos)$/.test(location.hash), true); });
+  if (/^#(mitarbeiter|fotos)$/.test(location.hash)) setMode(true, true);
+})();
+</script>
+</body>
+</html>
