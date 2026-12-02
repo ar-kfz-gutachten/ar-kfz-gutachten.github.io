@@ -53,8 +53,23 @@
       <input type="email" id="email" autocomplete="username" value="info@ar-kfz-gutachten.de" required>
       <label for="pass">Passwort</label>
       <input type="password" id="pass" autocomplete="current-password" required>
-      <div class="row"><button class="primary" type="submit" id="loginBtn">Anmelden</button></div>
+      <div class="row"><button class="primary" type="submit" id="loginBtn">Anmelden</button>
+        <button type="button" id="vergessen">Passwort vergessen?</button></div>
       <p class="err" id="loginErr" role="alert" hidden></p>
+      <p class="okmsg" id="loginInfo" role="status" hidden></p>
+    </form>
+  </section>
+
+  <section id="neuesPasswort" hidden>
+    <h1>Neues Passwort</h1>
+    <p class="muted">Vergib ein neues Passwort für den Büro-Bereich.</p>
+    <form class="card" id="pwForm">
+      <label for="pw1">Neues Passwort (mindestens 8 Zeichen)</label>
+      <input type="password" id="pw1" autocomplete="new-password" minlength="8" required>
+      <label for="pw2">Passwort wiederholen</label>
+      <input type="password" id="pw2" autocomplete="new-password" minlength="8" required>
+      <div class="row"><button class="primary" type="submit" id="pwBtn">Passwort speichern</button></div>
+      <p class="err" id="pwErr" role="alert" hidden></p>
     </form>
   </section>
 
@@ -236,7 +251,10 @@
       .then(function () { b.disabled = false; });
   });
 
+  var setzeNeu = /type=recovery/.test(location.hash);
   function zeige(angemeldet) {
+    if (setzeNeu) { $('anmeldung').hidden = true; $('buero').hidden = true; $('abmelden').hidden = true; $('neuesPasswort').hidden = false; return; }
+    $('neuesPasswort').hidden = true;
     $('anmeldung').hidden = angemeldet; $('buero').hidden = !angemeldet; $('abmelden').hidden = !angemeldet;
     if (angemeldet) lade().catch(function (e) { $('liste').textContent = ''; $('liste').appendChild(el('p', { cls: 'err', text: 'Die Fälle konnten nicht geladen werden. ' + (e && e.message ? e.message : '') })); });
   }
@@ -248,6 +266,32 @@
       $('pass').value = ''; zeige(true);
     });
   });
+  $('vergessen').addEventListener('click', function () {
+    var b = this, mail = $('email').value.trim();
+    $('loginErr').hidden = true; $('loginInfo').hidden = true;
+    if (!mail) { $('loginErr').hidden = false; $('loginErr').textContent = 'Bitte zuerst die E-Mail-Adresse eintragen.'; return; }
+    b.disabled = true;
+    db.auth.resetPasswordForEmail(mail, { redirectTo: BASIS + 'buero.html' }).then(function (r) {
+      b.disabled = false;
+      if (r.error) { $('loginErr').hidden = false; $('loginErr').textContent = /rate|limit|seconds/i.test(r.error.message) ? 'Es wurde gerade schon eine E-Mail verschickt. Bitte ein paar Minuten warten.' : 'Die E-Mail konnte nicht verschickt werden. ' + r.error.message; return; }
+      $('loginInfo').hidden = false; $('loginInfo').textContent = 'E-Mail ist unterwegs an ' + mail + '. Öffne den Link darin auf diesem Gerät und vergib ein neues Passwort.';
+    });
+  });
+  $('pwForm').addEventListener('submit', function (e) {
+    e.preventDefault(); $('pwErr').hidden = true;
+    var a = $('pw1').value, b2 = $('pw2').value;
+    if (a.length < 8) { $('pwErr').hidden = false; $('pwErr').textContent = 'Das Passwort braucht mindestens 8 Zeichen.'; return; }
+    if (a !== b2) { $('pwErr').hidden = false; $('pwErr').textContent = 'Die beiden Eingaben stimmen nicht überein.'; return; }
+    $('pwBtn').disabled = true;
+    db.auth.updateUser({ password: a }).then(function (r) {
+      $('pwBtn').disabled = false;
+      if (r.error) { $('pwErr').hidden = false; $('pwErr').textContent = /session|missing/i.test(r.error.message) ? 'Der Link aus der E-Mail ist abgelaufen. Bitte „Passwort vergessen?“ noch einmal drücken.' : 'Das hat nicht geklappt. ' + r.error.message; return; }
+      setzeNeu = false; $('pw1').value = ''; $('pw2').value = '';
+      try { history.replaceState(null, '', location.pathname); } catch (x) {}
+      zeige(true);
+    });
+  });
+  db.auth.onAuthStateChange(function (ereignis) { if (ereignis === 'PASSWORD_RECOVERY') { setzeNeu = true; zeige(false); } });
   $('abmelden').addEventListener('click', function () { db.auth.signOut().then(function () { zeige(false); }); });
   db.auth.getSession().then(function (s) { zeige(!!(s.data && s.data.session)); });
 })();
