@@ -248,6 +248,16 @@
   .status.ok { color: var(--ok); }
   .pick { display: grid; gap: 10px; }
   .btn.shoot { display: flex; align-items: center; justify-content: center; text-align: center; }
+  .faq details { border-top: 1px solid var(--line); }
+  .faq details:first-of-type { border-top: 0; }
+  .faq summary { cursor: pointer; padding: 14px 0; font-weight: 600; min-height: 48px; }
+  .faq summary:focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+  .faq details p { margin: 0 0 14px; color: var(--muted); }
+  .sprachen { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+  .sprachen button { font: 600 16px var(--font); min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .sprachen button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .sprachen button:focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+  [dir="rtl"] input[type="tel"], [dir="rtl"] #iban, [dir="rtl"] #kennz, [dir="rtl"] #kennzGegner, [dir="rtl"] .plate, [dir="rtl"] .mono { direction: ltr; text-align: right; }
   .checking { text-align: center; font-weight: 600; }
   .bulkbar { height: 10px; border-radius: 5px; background: #e3ddd1; overflow: hidden; margin-top: 14px; }
   .bulkbar i { display: block; height: 100%; background: var(--ink); transition: width .3s; }
@@ -364,6 +374,14 @@
       </ol>
     </div>
     <p class="note">Felder mit <span style="color:var(--error);font-weight:700">*</span> brauchen wir unbedingt. Alles andere dürfen Sie frei lassen.</p>
+    <div class="card faq">
+      <h2>Häufige Fragen</h2>
+      <details><summary>Was kostet mich das Gutachten?</summary><p>Bei einem unverschuldeten Unfall muss in der Regel die Versicherung des Unfallgegners die Kosten des Gutachtens tragen. Wir rechnen dann direkt mit der Versicherung ab.</p></details>
+      <details><summary>Wozu unterschreibe ich eine Vollmacht?</summary><p>Mit der Vollmacht darf der Rechtsanwalt Ihre Ansprüche bei der Versicherung des Unfallgegners für Sie durchsetzen. Sie müssen sich dann nicht selbst mit der Versicherung auseinandersetzen.</p></details>
+      <details><summary>Wozu brauchen Sie meine Unterschrift für das Gutachten?</summary><p>Damit beauftragen Sie uns mit dem Gutachten und erlauben uns, unser Honorar direkt bei der Versicherung des Unfallgegners einzufordern.</p></details>
+      <details><summary>Warum fragen Sie nach meiner IBAN?</summary><p>Damit Geld, das die Versicherung für Sie zahlt, ohne Umweg auf Ihrem Konto ankommt. Die Angabe ist freiwillig.</p></details>
+      <details><summary>Was passiert mit meinen Angaben und Fotos?</summary><p>Wir verwenden sie nur für Ihr Gutachten und die Regulierung Ihres Schadens. Nach Abschluss werden sie im Portal gelöscht.</p></details>
+    </div>
   </section>
 
   <!-- 1 Person -->
@@ -851,6 +869,7 @@
     d.sigFragebogen = pads.padFragebogen ? pads.padFragebogen.png() : '';
     d.datumText = dateText(now); d.zeitText = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
     d.vorgang = state.vorgang;
+    if (state.de) { Object.keys(state.de).forEach(function (k) { if (k === 'sprache') d.sprache = state.de[k]; else { d[k + 'Original'] = d[k]; d[k] = state.de[k]; } }); }
     return d;
   }
 
@@ -859,7 +878,7 @@
     var e = [], d = collect();
     function need(key, ok, msg) { if (!ok) e.push([key, msg]); }
     if (step === 1) {
-      need('name', d.name.length >= 3, 'Bitte tragen Sie Ihren Vor- und Nachnamen ein.');
+      need('name', d.name.length >= 3 && !/[^\u0000-\u024F\u1E00-\u1EFF]/.test(d.name), d.name.length >= 3 ? 'Bitte schreiben Sie Ihren Namen in lateinischen Buchstaben, so wie er im Ausweis steht.' : 'Bitte tragen Sie Ihren Vor- und Nachnamen ein.');
       need('telefon', d.telefon.replace(/\D/g, '').length >= 6, 'Bitte tragen Sie Ihre Handynummer ein.');
       need('iban', !d.iban || ibanOk(d.iban), 'Diese IBAN stimmt nicht. Bitte vergleichen Sie Zeichen für Zeichen mit Ihrer Bankkarte. Oder lassen Sie das Feld leer.');
       need('kennz', plateOk(d.kennz), 'Bitte tragen Sie Ihr Kennzeichen ein, zum Beispiel FD AB 123.');
@@ -959,7 +978,10 @@
     if (n === LAST) {
       state.signedAt = new Date();
       if (window.PORTAL_LIVE) {
-        window.PORTAL_LIVE.sendeFragebogen(collect(), window.__portal.docs(), state.photos).then(function () { clearDraft(); show(DONE); });
+        var senden = function () { window.PORTAL_LIVE.sendeFragebogen(collect(), window.__portal.docs(), state.photos).then(function () { clearDraft(); show(DONE); }); };
+        state.de = null;
+        if (window.PORTAL_SPRACHE && window.PORTAL_SPRACHE.code() !== 'de') window.PORTAL_SPRACHE.deutsch(collect()).then(function (de) { state.de = de; senden(); });
+        else senden();
         return;
       }
     }
@@ -1277,5 +1299,6 @@
   if (/^#(mitarbeiter|fotos)$/.test(location.hash)) setMode(true, true);
 })();
 </script>
+<script src="sprache.js"></script>
 </body>
 </html>

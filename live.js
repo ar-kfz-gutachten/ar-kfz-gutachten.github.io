@@ -161,6 +161,8 @@
       dateien.push({ art: 'besichtigung', name: 'Besichtigung.txt', blob: new Blob([bericht], { type: 'text/plain' }) });
       return sende(dateien, function (liste) { return ruf({ aktion: 'fotos', besichtigung: besichtigung, dateien: liste }); }, 'Ihre Fotos werden übertragen');
     },
+    uebersetze: function (sprache, texte) { return ruf({ aktion: 'uebersetzen', sprache: sprache, texte: texte }).then(function (a) { return a.ok && a.texte ? a.texte : null; }, function () { return null; }); },
+    nachDeutsch: function (texte) { return ruf({ aktion: 'uebersetzen', nachDeutsch: true, texte: texte }).then(function (a) { return a.ok && a.texte ? a.texte : null; }, function () { return null; }); },
     widerruf: function () { return ruf({ aktion: 'widerruf' }).then(function (a) { return !!a.ok; }, function () { return false; }); }
   };
 
