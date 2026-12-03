@@ -27,7 +27,7 @@
   function aus(n) {
     for (var e = n.nodeType === 1 ? n : n.parentNode; e && e.nodeType === 1; e = e.parentNode) {
       var t = e.tagName;
-      if (t === 'SCRIPT' || t === 'STYLE' || t === 'TEXTAREA' || t === 'CODE' || e.hasAttribute('data-nt') || e.classList.contains('plate') || e.classList.contains('mono') || e.classList.contains('sprachen')) return true;
+      if (t === 'SCRIPT' || t === 'STYLE' || t === 'TEXTAREA' || t === 'CODE' || e.hasAttribute('data-nt') || e.classList.contains('plate') || e.classList.contains('mono') || e.classList.contains('sprachen') || e.classList.contains('brand')) return true;
     }
     return false;
   }
