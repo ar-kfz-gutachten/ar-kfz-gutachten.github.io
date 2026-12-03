@@ -5,7 +5,7 @@
   var L = window.PORTAL_LIVE; if (!L || !L.uebersetze) return;
   var SPR = [['de', 'Deutsch'], ['en', 'English'], ['tr', 'Türkçe'], ['ar', 'العربية'], ['ru', 'Русский'], ['uk', 'Українська'], ['sq', 'Shqip'], ['so', 'Soomaali']];
   var NAME = { en: 'Englisch', tr: 'Türkisch', ar: 'Arabisch', ru: 'Russisch', uk: 'Ukrainisch', sq: 'Albanisch', so: 'Somali' };
-  var lang = 'de', dict = {}, orig = new WeakMap(), gesetzt = new WeakMap(), phOrig = new WeakMap(), queue = {}, offen = {}, timer = null;
+  var lang = 'de', dict = {}, orig = new WeakMap(), gesetzt = new WeakMap(), phOrig = new WeakMap(), queue = {}, offen = {}, versuche = {}, timer = null;
   function lade(l) { try { return JSON.parse(localStorage.getItem('portal-woerter-' + l) || '{}'); } catch (x) { return {}; } }
   function merke() { try { localStorage.setItem('portal-woerter-' + lang, JSON.stringify(dict)); } catch (x) {} }
 
@@ -64,17 +64,21 @@
   function plane() { if (!timer) timer = setTimeout(hole, 150); }
   function hole() {
     timer = null;
-    var keys = Object.keys(queue).slice(0, 40); if (!keys.length || lang === 'de') { queue = {}; return; }
+    var keys = Object.keys(queue).slice(0, 30); if (!keys.length || lang === 'de') { queue = {}; return; }
     keys.forEach(function (k) { delete queue[k]; offen[k] = 1; });
     var fuerSprache = lang;
     L.uebersetze(fuerSprache, keys).then(function (res) {
-      keys.forEach(function (k, i) { if (fuerSprache === lang && res && typeof res[i] === 'string' && res[i]) { dict[k] = res[i]; delete offen[k]; } });
+      keys.forEach(function (k, i) {
+        if (fuerSprache !== lang) return;
+        if (res && typeof res[i] === 'string' && res[i]) { dict[k] = res[i]; delete offen[k]; }
+        else { versuche[k] = (versuche[k] || 0) + 1; if (versuche[k] < 3) { delete offen[k]; queue[k] = 1; } }   // später noch einmal
+      });
       if (fuerSprache === lang) { merke(); alles(document.body); }
       if (Object.keys(queue).length) plane();
     });
   }
   function setze(l) {
-    lang = NAME[l] ? l : 'de'; dict = lang === 'de' ? {} : lade(lang); queue = {}; offen = {};
+    lang = NAME[l] ? l : 'de'; dict = lang === 'de' ? {} : lade(lang); queue = {}; offen = {}; versuche = {};
     try { localStorage.setItem('portal-sprache', lang); } catch (x) {}
     document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     Array.prototype.forEach.call(document.querySelectorAll('.sprachen button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === lang)); });
