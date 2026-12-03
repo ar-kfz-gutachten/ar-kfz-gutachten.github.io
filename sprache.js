@@ -96,7 +96,11 @@
     return box;
   }
   var start = document.querySelector('#view-kunde .step[data-step="0"]');
-  if (start) start.insertBefore(leiste(), start.firstChild);
+  if (start) {
+    var hinweis = document.createElement('p'); hinweis.className = 'small'; hinweis.style.margin = '-8px 0 18px';
+    hinweis.textContent = 'Sie dürfen alle Antworten in Ihrer Sprache schreiben. Wir übersetzen sie ins Deutsche.';
+    start.insertBefore(hinweis, start.firstChild); start.insertBefore(leiste(), start.firstChild);
+  }
 
   /* Freitexte des Kunden vor dem Absenden ins Deutsche bringen, damit Gutachter und Anwalt sie lesen können */
   window.PORTAL_SPRACHE = {
@@ -104,13 +108,14 @@
     setze: setze,
     deutsch: function (d) {
       var fremd = function (v) { return /[^\u0000-ɏḀ-ỿ -⁯€]/.test(v); };
-      var keys = ['schilderung', 'vorschadenWo', 'zeugen', 'polizei', 'rsDetails', 'unfallort', 'standort'].filter(function (k) {
-        var v = String(d[k] || '').trim(); return v && (k === 'schilderung' || k === 'vorschadenWo' || fremd(v));
+      var frei = ['schilderung', 'vorschadenWo', 'zeugen', 'polizei', 'rsDetails'], ort = ['unfallort', 'standort'];
+      var keys = frei.concat(ort).filter(function (k) {
+        var v = String(d[k] || '').trim(); return v && (fremd(v) || (lang !== 'de' && frei.indexOf(k) > -1));
       });
-      var out = { sprache: NAME[lang] || lang };
+      var out = lang !== 'de' ? { sprache: NAME[lang] || lang } : keys.length ? { sprache: 'nicht Deutsch' } : {};
       if (!keys.length) return Promise.resolve(out);
       return L.nachDeutsch(keys.map(function (k) { return String(d[k]); })).then(function (res) {
-        if (res) keys.forEach(function (k, i) { if (typeof res[i] === 'string' && res[i].trim()) out[k] = res[i].trim() + (k === 'schilderung' ? ' [automatisch übersetzt aus: ' + (NAME[lang] || lang) + ']' : ''); });
+        if (res) keys.forEach(function (k, i) { if (typeof res[i] === 'string' && res[i].trim()) out[k] = res[i].trim() + (k === 'schilderung' ? ' [automatisch übersetzt' + (NAME[lang] ? ' aus: ' + NAME[lang] : '') + ']' : ''); });
         return out;
       });
     }

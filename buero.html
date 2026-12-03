@@ -150,6 +150,7 @@
       var aktionen = el('div', { cls: 'row' });
       var zu = f.status === 'abgeschlossen' || f.status === 'widerrufen';
       if (!zu) aktionen.appendChild(el('button', { type: 'button', text: offen[f.id] ? 'Links ausblenden' : 'Links zeigen', on: { click: function () { offen[f.id] = !offen[f.id]; zeichne(); } } }));
+      if (!zu && !f.fotos_am) aktionen.appendChild(el('a', { cls: 'btnlink', href: kundenLink(f) + '#fotos', target: '_blank', rel: 'noopener', text: 'Fotos selbst hochladen' }));
       if (f.fragebogen_am || f.fotos_am) aktionen.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket laden (ZIP)', on: { click: function () { paket(f, this, meldung); } } }));
       if (!zu && (f.fragebogen_am || f.fotos_am)) aktionen.appendChild(el('button', { type: 'button', text: 'Abschließen', on: { click: function () { abschliessen(f, meldung); } } }));
       var loesch = el('button', { type: 'button', cls: 'danger', text: 'Löschen', on: { click: function () {

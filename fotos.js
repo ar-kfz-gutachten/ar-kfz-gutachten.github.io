@@ -5,14 +5,14 @@
   'use strict';
 
   var SHOTS = [
-    { id: 'vl', file: 'Gesamtansicht vorn links', title: 'Gesamtansicht vorn links', sketch: 'vl', min: 1, max: 1, rank: 1, view: 'vorn links',
-      tip: 'Schräg vor das Auto stellen, auf der Fahrerseite. Das ganze Auto und das Kennzeichen sind im Bild.' },
-    { id: 'vr', file: 'Gesamtansicht vorn rechts', title: 'Gesamtansicht vorn rechts', sketch: 'vr', min: 1, max: 1, rank: 3, view: 'vorn rechts',
-      tip: 'Vorn herum auf die Beifahrerseite gehen und schräg vor das Auto stellen. Das ganze Auto ist im Bild.' },
-    { id: 'hr', file: 'Gesamtansicht hinten rechts', title: 'Gesamtansicht hinten rechts', sketch: 'hr', min: 1, max: 1, rank: 2, view: 'hinten rechts',
-      tip: 'An der Beifahrerseite entlang nach hinten gehen und schräg hinter das Auto stellen. Das ganze Auto und das Kennzeichen sind im Bild.' },
-    { id: 'hl', file: 'Gesamtansicht hinten links', title: 'Gesamtansicht hinten links', sketch: 'hl', min: 1, max: 1, rank: 4, view: 'hinten links',
-      tip: 'Hinten herum auf die Fahrerseite gehen und schräg hinter das Auto stellen. Das ganze Auto ist im Bild.' },
+    { id: 'vl', file: 'Gesamtansicht vorn links', title: 'Gesamtansicht vorn links', sketch: 'vl', min: 1, max: 1, rank: 1, view: 'vorn links', seite: 'Fahrerseite',
+      tip: 'Gehen Sie zur Fahrertür. Das ist die Seite mit dem Lenkrad. Von dort treten Sie schräg nach vorn vor das Auto. Im Bild: die Front mit Kennzeichen und die ganze Fahrerseite.' },
+    { id: 'vr', file: 'Gesamtansicht vorn rechts', title: 'Gesamtansicht vorn rechts', sketch: 'vr', min: 1, max: 1, rank: 3, view: 'vorn rechts', seite: 'Beifahrerseite',
+      tip: 'Gehen Sie vorn um das Auto herum zur Beifahrertür. Das ist die Seite ohne Lenkrad. Von dort treten Sie schräg nach vorn vor das Auto. Im Bild: die Front und die ganze Beifahrerseite.' },
+    { id: 'hr', file: 'Gesamtansicht hinten rechts', title: 'Gesamtansicht hinten rechts', sketch: 'hr', min: 1, max: 1, rank: 2, view: 'hinten rechts', seite: 'Beifahrerseite',
+      tip: 'Bleiben Sie auf der Beifahrerseite und gehen Sie nach hinten. Treten Sie schräg hinter das Auto. Im Bild: das Heck mit Kennzeichen und die ganze Beifahrerseite.' },
+    { id: 'hl', file: 'Gesamtansicht hinten links', title: 'Gesamtansicht hinten links', sketch: 'hl', min: 1, max: 1, rank: 4, view: 'hinten links', seite: 'Fahrerseite',
+      tip: 'Gehen Sie hinten um das Auto herum zurück auf die Fahrerseite, die Seite mit dem Lenkrad. Treten Sie schräg hinter das Auto. Im Bild: das Heck und die ganze Fahrerseite.' },
     { id: 'ueb', file: 'Uebersicht Schaden', title: 'Übersicht Schaden', sketch: 'ueb', min: 1, max: 4, rank: 5,
       tip: 'Zwei bis drei Schritte zurückgehen. Der ganze beschädigte Bereich ist im Bild und man erkennt, wo er am Auto liegt.' },
     { id: 'det', file: 'Detail Schaden', title: 'Detailfotos Schaden', sketch: 'det', min: 1, max: 15, rank: 6,
@@ -241,7 +241,16 @@
       return { ok: true, tire: (brand ? brand + ', ' : '') + m[1] + '/' + m[2] + ' R' + m[3] + (m[4] ? ' ' + m[4].replace(/\s/g, '').toUpperCase() : '') };
     }
     if (s.view && s.view !== 'innenraum' && s.view !== 'tacho') {
-      if (seen !== s.view) return { ok: false, text: seen === 'unklar' ? 'Die Ansicht „' + s.view + '“ ist nicht zu erkennen.' : 'Das sieht nach „' + seen + '“ aus. Gebraucht wird „' + s.view + '“.' };
+      if (seen !== s.view) {
+        var SEITE = { 'vorn links': 'Fahrerseite', 'hinten links': 'Fahrerseite', 'vorn rechts': 'Beifahrerseite', 'hinten rechts': 'Beifahrerseite' };
+        var vorn = function (v) { return v.indexOf('vorn') === 0; }, soll = SEITE[s.view], ist = SEITE[seen], txt;
+        if (seen === 'unklar') txt = 'Die Ansicht „' + s.view + '“ ist nicht zu erkennen.';
+        else if (soll && ist && ist !== soll && vorn(seen) === vorn(s.view)) txt = 'Auf dem Foto ist die ' + ist + ' zu sehen. Für dieses Foto brauchen wir die ' + soll + (soll === 'Fahrerseite' ? ', also die Seite mit dem Lenkrad' : ', also die Seite ohne Lenkrad') + '. Bitte gehen Sie auf die andere Seite des Autos.';
+        else if (soll && ist && ist === soll) txt = 'Das Foto zeigt das Auto von ' + (vorn(seen) ? 'vorn' : 'hinten') + '. Für dieses Foto bitte schräg ' + (vorn(s.view) ? 'vor' : 'hinter') + ' das Auto treten, auf der ' + soll + '.';
+        else if (soll && ist) txt = 'Das Foto zeigt „' + seen + '“ (' + ist + '). Gebraucht wird „' + s.view + '“ (' + soll + ').';
+        else txt = 'Das sieht nach „' + seen + '“ aus. Gebraucht wird „' + s.view + '“' + (soll ? ' (' + soll + ')' : '') + '.';
+        return { ok: false, text: txt };
+      }
       if (r.ganzes_fahrzeug === false) return { ok: false, text: 'Das Auto ist nicht ganz im Bild. Bitte einen Schritt zurückgehen.' };
     }
     if (s.view === 'innenraum' && seen !== 'innenraum') return { ok: false, text: 'Das sieht nicht nach dem Innenraum aus. Bitte durch die offene Fahrertür fotografieren.' };
@@ -409,7 +418,7 @@
 
   function viewShot() {
     var s = SHOTS[st.idx], ph = list(s.id), single = s.max === 1;
-    root.appendChild(h('header', {}, [h('h1', { text: s.title }), h('p', { text: s.tip })]));
+    root.appendChild(h('header', {}, [h('h1', { text: s.title }), s.seite ? h('p', { cls: 'seite', text: s.seite === 'Fahrerseite' ? 'Fahrerseite: die Seite mit dem Lenkrad' : 'Beifahrerseite: die Seite ohne Lenkrad' }) : null, h('p', { text: s.tip })]));
     if (s.id === 'vor' && st.c.vorschaden === 'ja') {
       root.appendChild(h('p', { cls: 'note', text: required(s)
         ? 'Im Fragebogen steht ein Vorschaden, der nicht repariert ist' + (st.c.wo ? ': ' + st.c.wo : '') + '. Bitte fotografieren Sie ihn, mindestens ein Foto.'

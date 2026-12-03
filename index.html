@@ -258,6 +258,7 @@
   .sprachen button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
   .sprachen button:focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
   [dir="rtl"] input[type="tel"], [dir="rtl"] #iban, [dir="rtl"] #kennz, [dir="rtl"] #kennzGegner, [dir="rtl"] .plate, [dir="rtl"] .mono { direction: ltr; text-align: right; }
+  header p.seite { font-weight: 700; color: var(--ink); background: var(--cream); border-radius: 6px; padding: 6px 12px; display: inline-block; margin: 0 0 8px; }
   .checking { text-align: center; font-weight: 600; }
   .bulkbar { height: 10px; border-radius: 5px; background: #e3ddd1; overflow: hidden; margin-top: 14px; }
   .bulkbar i { display: block; height: 100%; background: var(--ink); transition: width .3s; }
@@ -545,7 +546,7 @@
       </div>
       <div class="fld" id="w-schilderung">
         <label for="schilderung">Was ist passiert? <span class="star">*</span></label>
-        <p class="hint">Zwei bis drei Sätze genügen.</p>
+        <p class="hint">Zwei bis drei Sätze genügen. Sie dürfen in Ihrer Sprache schreiben. Wir übersetzen es ins Deutsche.</p>
         <textarea id="schilderung" rows="5"></textarea>
         <p class="err"></p>
       </div>
@@ -981,7 +982,7 @@
       if (window.PORTAL_LIVE) {
         var senden = function () { window.PORTAL_LIVE.sendeFragebogen(collect(), window.__portal.docs(), state.photos).then(function () { clearDraft(); show(DONE); }); };
         state.de = null;
-        if (window.PORTAL_SPRACHE && window.PORTAL_SPRACHE.code() !== 'de') window.PORTAL_SPRACHE.deutsch(collect()).then(function (de) { state.de = de; senden(); });
+        if (window.PORTAL_SPRACHE) window.PORTAL_SPRACHE.deutsch(collect()).then(function (de) { state.de = de; senden(); });
         else senden();
         return;
       }
