@@ -213,9 +213,23 @@
         });
       });
       return kette.then(function () { return zip.generateAsync({ type: 'blob' }); }).then(function (blob) {
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = ordnerName(f) + '.zip';
+        var zipName = ordnerName(f) + '.zip', datei = null;
+        // iPhone/iPad: ein direkter Download landet in einer Vorschau ("In ... öffnen"). Dort stattdessen das Teilen-Menü anbieten.
+        var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+        try { datei = new File([blob], zipName, { type: 'application/zip' }); } catch (e) { datei = null; }
+        if (ios && datei && navigator.canShare && navigator.canShare({ files: [datei] })) {
+          meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien). Jetzt auf „Paket sichern“ tippen und „In Dateien sichern“ wählen.';
+          var alt = meldung.parentNode.querySelector('.sichern'); if (alt) alt.remove();
+          var sichern = el('button', { type: 'button', cls: 'primary sichern', text: 'Paket sichern', on: { click: function () {
+            navigator.share({ files: [datei] }).then(function () { meldung.textContent = 'Paket gesichert: ' + zipName; })
+              .catch(function (e) { if (e && e.name === 'AbortError') return; meldung.className = 'small err'; meldung.textContent = 'Das Sichern hat nicht geklappt. Bitte noch einmal auf „Paket sichern“ tippen.'; });
+          } } });
+          meldung.parentNode.insertBefore(sichern, meldung.nextSibling);
+          return;
+        }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = zipName;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
-        meldung.className = 'small okmsg'; meldung.textContent = 'Paket gespeichert: ' + ordnerName(f) + '.zip (' + n + ' Dateien)';
+        meldung.className = 'small okmsg'; meldung.textContent = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
       });
     }).catch(function (e) { meldung.className = 'small err'; meldung.textContent = 'Das Paket konnte nicht geladen werden. ' + (e && e.message ? e.message : ''); })
       .then(function () { knopf.disabled = false; });
