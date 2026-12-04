@@ -34,6 +34,7 @@
   .bes .eintrag { background:var(--field); border:1px solid var(--line); border-radius:var(--r); padding:10px 14px; margin:8px 0; } .bes .eintrag p { white-space:pre-wrap; margin:4px 0 6px; }
   .bes textarea { width:100%; font:inherit; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; margin-top:8px; }
   .bes .linkbtn, .versand .linkbtn { background:none; border:0; padding:0; min-height:0; color:var(--muted); font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; }
+  .versand .anrede { align-items:center; } .versand .anrede button { min-height:40px; min-width:64px; }
   .versand { margin-top:4px; } .versand h3 { font-size:17px; margin:18px 0 4px; } .versand .row { margin:8px 0 10px; } .versand textarea { width:100%; font:inherit; font-size:15px; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; }
   .chip { display:inline-block; font-size:13px; font-weight:700; letter-spacing:.04em; padding:3px 10px; border-radius:99px; background:#ebe6dc; color:var(--muted); }
   .chip.voll { background:#dcebe2; color:var(--ok); } .chip.teil { background:#f1e7d6; color:var(--accent-deep); } .chip.zu { background:#e4e4e4; } .chip.wr { background:#f3dcd9; color:var(--error); }
@@ -272,22 +273,35 @@
     name: 'Rechtsanwalt Artak Gaspar', kanzlei: 'Kanzlei Gaspar, Eschenweg 4, 36272 Niederaula',
     telefon: '06631 7077436', zeiten: 'Montag bis Freitag, 9 bis 12 Uhr und 14 bis 16 Uhr',
     ablauf: 'Der Rechtsanwalt schreibt die Versicherung an und kümmert sich um alles. Das dauert etwa 3 bis 4 Wochen. In dieser Zeit müssen Sie nichts tun und brauchen dort nicht anzurufen.',
-    ausnahme: 'Wurden Sie beim Unfall verletzt und geht es um Schmerzensgeld? Dann rufen Sie den Rechtsanwalt bitte gleich an.'
+    ausnahme: 'Wurden Sie beim Unfall verletzt und geht es um Schmerzensgeld? Dann rufen Sie den Rechtsanwalt bitte gleich an.',
+    ablaufDu: 'Der Rechtsanwalt schreibt die Versicherung an und kümmert sich um alles. Das dauert etwa 3 bis 4 Wochen. In dieser Zeit musst du nichts tun und brauchst dort nicht anzurufen.',
+    ausnahmeDu: 'Wurdest du beim Unfall verletzt und geht es um Schmerzensgeld? Dann ruf den Rechtsanwalt bitte gleich an.'
   };
-  function kundenNachricht(f, arten) {
+  function anredeDu(f) { try { return localStorage.getItem('anrede-' + f.id) === 'du'; } catch (e) { return false; } }
+  function merkeAnrede(f, du) { try { localStorage.setItem('anrede-' + f.id, du ? 'du' : 'sie'); } catch (e) { /* ohne Merken weiter */ } }
+  function kundenBetreff(f, du) { return (du ? 'Deine' : 'Ihre') + ' Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' ' + f.kennzeichen : '') + ' – A. R.-KFZ-Sachverständiger'; }
+  function kundenNachricht(f, arten, du) {
     var z = [];
     if (arten.fragebogen_pdf) z.push('📄 Fragebogen mit Auftrag');
     if (arten.vollmacht_pdf) z.push('✍️ Vollmacht für den Rechtsanwalt');
     if (arten.schein_vorn || arten.schein_hinten) z.push('🪪 Fotos vom Fahrzeugschein');
     if (arten.foto) z.push('📷 Alle Fotos vom Fahrzeug');
+    var anwalt = arten.vollmacht_pdf ? '⚖️ ' + (du ? 'Dein' : 'Ihr') + ' Rechtsanwalt: Artak Gaspar, Telefon ' + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr). Er schreibt die Versicherung an, das dauert etwa 3 bis 4 Wochen. ' +
+      (du ? 'So lange musst du nichts tun. Geht es um Schmerzensgeld? Dann ruf ihn bitte gleich an.' : 'So lange müssen Sie nichts tun. Geht es um Schmerzensgeld? Dann rufen Sie ihn bitte gleich an.') + '\n\n' : '';
+    var wichtig = 'Wichtig: Das ist noch nicht das Gutachten. Wir arbeiten bereits daran, es ist in Kürze fertig.\n\n';
+    var gruss = 'Abdi Rashid\nA. R.-KFZ-Sachverständiger';
+    if (du) return 'Hallo' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
+      'vielen Dank für dein Vertrauen. Hier sind deine Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an deinem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
+      z.join('\n') + '\n\n' +
+      'Alles steht in einer Datei, du kannst sie direkt öffnen. Bitte speichere sie, dann hast du alles an einem Ort.\n\n' + wichtig + anwalt +
+      'Hast du Fragen? Ruf mich gern an oder schreib mir: 0173 8522037\n\n' +
+      'Viele Grüße\n' + gruss;
     return 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
       'vielen Dank für Ihr Vertrauen. Hier sind Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an Ihrem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
       z.join('\n') + '\n\n' +
-      'Alles steht in einer Datei, Sie können sie direkt öffnen. Bitte speichern Sie sie, dann haben Sie alles an einem Ort.\n\n' +
-      'Wichtig: Das ist noch nicht das Gutachten. Wir arbeiten bereits daran, es ist in Kürze fertig.\n\n' +
-      (arten.vollmacht_pdf ? '⚖️ Ihr Rechtsanwalt: Artak Gaspar, Telefon ' + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr). Er schreibt die Versicherung an, das dauert etwa 3 bis 4 Wochen. So lange müssen Sie nichts tun. Geht es um Schmerzensgeld? Dann rufen Sie ihn bitte gleich an.\n\n' : '') +
+      'Alles steht in einer Datei, Sie können sie direkt öffnen. Bitte speichern Sie sie, dann haben Sie alles an einem Ort.\n\n' + wichtig + anwalt +
       'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037\n\n' +
-      'Freundliche Grüße\nAbdi Rashid\nA. R.-KFZ-Sachverständiger';
+      'Freundliche Grüße\n' + gruss;
   }
   // Dateiname ohne Umlaute, Klammern und Punkte (wie das Büro-Paket, das sich am iPhone teilen lässt)
   function kundenDatei(f) {
@@ -324,7 +338,7 @@
       img.src = url;
     });
   }
-  async function kundenMappe(f, dateien, fortschritt) {
+  async function kundenMappe(f, dateien, fortschritt, du) {
     var L = window.PDFLib; if (!L) throw new Error('PDF-Baustein fehlt');
     var doc = await L.PDFDocument.create();
     var normal = await doc.embedFont(L.StandardFonts.Helvetica), fett = await doc.embedFont(L.StandardFonts.HelveticaBold);
@@ -348,7 +362,7 @@
     d1.drawText('KFZ-SACHVERSTÄNDIGER', { x: M + 92, y: H - 72, size: 13, font: fett, color: L.rgb(1, 1, 1) });
     d1.drawText('ABDI RASHID · FULDA', { x: M + 92, y: H - 92, size: 9.5, font: normal, color: L.rgb(0.83, 0.74, 0.58) });
     var y = H - 215;
-    d1.drawText('Ihre Unterlagen', { x: M, y: y, size: 30, font: fett, color: dunkel }); y -= 34;
+    d1.drawText(du ? 'Deine Unterlagen' : 'Ihre Unterlagen', { x: M, y: y, size: 30, font: fett, color: dunkel }); y -= 34;
     d1.drawText('zum Unfallschaden', { x: M, y: y, size: 30, font: fett, color: dunkel }); y -= 22;
     d1.drawRectangle({ x: M, y: y, width: 60, height: 3, color: gold }); y -= 40;
     [['Name', name], ['Kennzeichen', kennz], ['Erstellt am', new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })]].forEach(function (z) {
@@ -370,16 +384,16 @@
       if (zeile) { d1.drawText(zeile, { x: M, y: y, size: groesse, font: schrift, color: farbe }); y -= abstand; }
     }
     if (pdfs.some(function (d) { return d.art === 'vollmacht_pdf'; })) {
-      y -= 16; d1.drawText('Ihr Rechtsanwalt', { x: M, y: y, size: 13, font: fett, color: dunkel }); y -= 22;
+      y -= 16; d1.drawText(du ? 'Dein Rechtsanwalt' : 'Ihr Rechtsanwalt', { x: M, y: y, size: 13, font: fett, color: dunkel }); y -= 22;
       absatz(ANWALT.name + ' · ' + ANWALT.kanzlei, 11, normal, dunkel, 16);
       absatz('Telefon ' + ANWALT.telefon + ' · erreichbar ' + ANWALT.zeiten, 11, fett, dunkel, 20);
-      absatz(ANWALT.ablauf, 10.5, normal, dunkel, 15); y -= 4;
-      absatz(ANWALT.ausnahme, 10.5, fett, dunkel, 15);
+      absatz(du ? ANWALT.ablaufDu : ANWALT.ablauf, 10.5, normal, dunkel, 15); y -= 4;
+      absatz(du ? ANWALT.ausnahmeDu : ANWALT.ausnahme, 10.5, fett, dunkel, 15);
     }
     y -= 22;
     absatz('Wichtig: Diese Mappe ist noch nicht das Gutachten. Wir arbeiten bereits daran, es ist in Kürze fertig.', 11, fett, dunkel, 17); y -= 4;
-    absatz('Bitte bewahren Sie diese Datei gut auf. So haben Sie alles an einem Ort.', 11, normal, dunkel, 17);
-    absatz('Fragen zum Gutachten? Rufen Sie mich gern an oder schreiben Sie mir:', 11, normal, dunkel, 17);
+    absatz(du ? 'Bitte bewahre diese Datei gut auf. So hast du alles an einem Ort.' : 'Bitte bewahren Sie diese Datei gut auf. So haben Sie alles an einem Ort.', 11, normal, dunkel, 17);
+    absatz(du ? 'Fragen zum Gutachten? Ruf mich gern an oder schreib mir:' : 'Fragen zum Gutachten? Rufen Sie mich gern an oder schreiben Sie mir:', 11, normal, dunkel, 17);
     absatz('0173 8522037 · info@ar-kfz-gutachten.de', 11, fett, dunkel, 17);
     fuss(d1);
 
@@ -426,7 +440,7 @@
       // zip: Paket fürs Büro. zipK: Paket für den Kunden (ohne die internen Besichtigungsnotizen)
       var zip = new window.JSZip(), dir = zip.folder(ordnerName(f)), n = 0, arten = {};
       r.data.forEach(function (d) { if (d.art !== 'besichtigung') arten[d.art === 'foto' && /Fahrzeugschein/.test(d.name) ? 'schein_vorn' : d.art] = true; });
-      if (textDa) textDa(kundenNachricht(f, arten));
+      if (textDa) textDa(kundenNachricht(f, arten, anredeDu(f)));
       var zipK = new window.JSZip(), dirK = zipK.folder(kundenDatei(f)), fuerKunde = [];
       if (besText(f)) dir.file('Unterlagen/Besonderheiten.txt', besText(f));
       var kette = Promise.resolve();
@@ -443,19 +457,19 @@
       return kette.then(function () {
         meldung.textContent = 'Unterlagen für den Kunden werden als PDF erstellt …';
         // Eine PDF-Datei ist für den Kunden am einfachsten. Klappt das nicht, bekommt er das ZIP.
-        var mappe = kundenMappe(f, fuerKunde, function () { meldung.textContent = 'Unterlagen für den Kunden werden als PDF erstellt …'; })
+        var mappe = kundenMappe(f, fuerKunde, function () { meldung.textContent = 'Unterlagen für den Kunden werden als PDF erstellt …'; }, anredeDu(f))
           .then(function (b) { return { blob: b, pdf: true }; }, function () { return zipK.generateAsync({ type: 'blob' }).then(function (b) { return { blob: b, pdf: false }; }); });
         return Promise.all([zip.generateAsync({ type: 'blob' }), mappe]);
       }).then(function (erg) {
         var bl = [erg[0], erg[1].blob], alsPdf = erg[1].pdf;
         var zipName = ordnerName(f) + '.zip', kName = kundenDatei(f) + (alsPdf ? '.pdf' : '.zip'), datei = null, dateiK = null;
-        var betreff = 'Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' ' + f.kennzeichen : '') + ' – A. R.-KFZ-Sachverständiger';
+        var du = anredeDu(f), betreff = kundenBetreff(f, du);
         // iPhone/iPad: ein direkter Download landet in einer Vorschau ("In ... öffnen"). Dort stattdessen das Teilen-Menü anbieten.
         var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
         try { datei = new File([bl[0]], zipName, { type: 'application/zip' }); dateiK = new File([bl[1]], kName, { type: alsPdf ? 'application/pdf' : 'application/zip' }); } catch (e) { datei = dateiK = null; }
         var kannTeilen = !!(datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] }));
         var teilen = ios && kannTeilen;
-        var text = kundenNachricht(f, arten);
+        var text = kundenNachricht(f, arten, du);
         var feld = el('textarea', { rows: String(text.split('\n').length + 3), 'aria-label': 'Nachricht an den Kunden' }); feld.value = text;
         var reihe = el('div', { cls: 'row' }), reiheK = el('div', { cls: 'row' });
         var kopierKnopf = el('button', { type: 'button', text: 'Nachricht kopieren', on: { click: function () {
@@ -466,7 +480,28 @@
           });
         } } });
         var hinweis = el('p', { cls: 'small muted', text: (alsPdf ? 'Der Kunde bekommt eine einzige PDF-Datei mit allem: Fragebogen, Vollmacht, Fahrzeugschein und Fotos. Deine internen Notizen sind nicht drin.' : 'Der Kunde bekommt ein eigenes Paket ohne deine internen Notizen.') + ' Den Text kannst du vorher ändern.' });
-        var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }), hinweis, reiheK, feld]);
+        /* Anrede: Sie oder Du. Die Wahl gilt für Nachricht, Betreff und Deckblatt der Mappe und wird für diesen Fall gemerkt. */
+        var sieKnopf = el('button', { type: 'button', text: 'Sie' }), duKnopf = el('button', { type: 'button', text: 'Du' });
+        function zeigeAnrede() { sieKnopf.className = du ? '' : 'primary'; duKnopf.className = du ? 'primary' : ''; sieKnopf.setAttribute('aria-pressed', du ? 'false' : 'true'); duKnopf.setAttribute('aria-pressed', du ? 'true' : 'false'); }
+        function setzeAnrede(neuDu) {
+          if (neuDu === du) return;
+          du = neuDu; merkeAnrede(f, du); zeigeAnrede();
+          betreff = kundenBetreff(f, du); feld.value = kundenNachricht(f, arten, du);
+          try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(feld.value).then(function () { kopierKnopf.textContent = '✓ Nachricht kopiert'; }, function () { kopierKnopf.textContent = 'Nachricht kopieren'; }); } catch (e) { /* dann von Hand kopieren */ }
+          if (!alsPdf) return;
+          // Das Deckblatt der Mappe nennt die Anrede auch: Mappe neu erstellen, so lange sind die Sende-Knöpfe gesperrt
+          var gesperrt = Array.prototype.slice.call(reiheK.querySelectorAll('button')); gesperrt.forEach(function (b) { b.disabled = true; }); sieKnopf.disabled = duKnopf.disabled = true;
+          meldung.className = 'small'; meldung.textContent = 'Die Mappe wird in der ' + (du ? 'Du' : 'Sie') + '-Form neu erstellt …';
+          kundenMappe(f, fuerKunde, null, du).then(function (b) {
+            bl[1] = b; try { dateiK = new File([b], kName, { type: 'application/pdf' }); } catch (e) { /* alte Datei bleibt */ }
+            meldung.className = 'small okmsg'; meldung.textContent = 'Nachricht und Mappe stehen jetzt in der ' + (du ? 'Du' : 'Sie') + '-Form.';
+          }, function () { meldung.className = 'small err'; meldung.textContent = 'Die Mappe konnte nicht neu erstellt werden. Die Nachricht ist umgestellt, die Mappe hat noch die alte Anrede.'; })
+            .then(function () { gesperrt.forEach(function (b) { b.disabled = false; }); sieKnopf.disabled = duKnopf.disabled = false; });
+        }
+        sieKnopf.addEventListener('click', function () { setzeAnrede(false); }); duKnopf.addEventListener('click', function () { setzeAnrede(true); });
+        zeigeAnrede();
+        var anredeZeile = el('div', { cls: 'row anrede' }, [el('span', { cls: 'small', text: 'Anrede:' }), sieKnopf, duKnopf]);
+        var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }), hinweis, anredeZeile, reiheK, feld]);
         function fehler(e) { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bitte noch einmal tippen.'; }
         function sende(was, ersatz) {
           var w = navigator.canShare(was) ? was : ersatz && navigator.canShare(ersatz) ? ersatz : { files: [dateiK] };
