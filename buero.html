@@ -100,6 +100,7 @@
 <script src="konfig.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="lib/jszip.min.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
 <script>
 (function () {
   'use strict';
@@ -209,7 +210,7 @@
     return 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
       'vielen Dank für Ihr Vertrauen. Hier sind Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an Ihrem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
       z.join('\n') + '\n\n' +
-      'Bitte speichern Sie die Datei, dann haben Sie alles an einem Ort. Wir kümmern uns jetzt um Ihr Gutachten.\n\n' +
+      'Alles steht in einer Datei, Sie können sie direkt öffnen. Bitte speichern Sie sie, dann haben Sie alles an einem Ort. Wir kümmern uns jetzt um Ihr Gutachten.\n\n' +
       'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037\n\n' +
       'Freundliche Grüße\nAbdi Rashid\nA. R.-KFZ-Sachverständiger';
   }
@@ -232,6 +233,91 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
   }
+  /* ---------- Mappe für den Kunden: alles in einer PDF-Datei (öffnet sich in WhatsApp und Mail direkt, ohne Entpacken) ---------- */
+  function pdfText(t) { return String(t == null ? '' : t).replace(/[„“”]/g, '"').replace(/[‚‘’]/g, "'").replace(/[^\x20-\x7E\xA1-\xFF–]/g, ' ').replace(/ +/g, ' ').trim(); }
+  function bildKleiner(blob, max, q) {
+    return new Promise(function (ok, fehl) {
+      var url = URL.createObjectURL(blob), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { if (!b) { fehl(new Error('Bild')); return; } b.arrayBuffer().then(function (a) { ok({ bytes: new Uint8Array(a), w: c.width, h: c.height }); }, fehl); }, 'image/jpeg', q);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); fehl(new Error('Bild nicht lesbar')); };
+      img.src = url;
+    });
+  }
+  async function kundenMappe(f, dateien, fortschritt) {
+    var L = window.PDFLib; if (!L) throw new Error('PDF-Baustein fehlt');
+    var doc = await L.PDFDocument.create();
+    var normal = await doc.embedFont(L.StandardFonts.Helvetica), fett = await doc.embedFont(L.StandardFonts.HelveticaBold);
+    var W = 595.28, H = 841.89, M = 48, dunkel = L.rgb(0.09, 0.094, 0.106), grau = L.rgb(0.42, 0.42, 0.42), gold = L.rgb(0.62, 0.5, 0.3);
+    var name = pdfText(f.kunde_name || ''), kennz = pdfText(f.kennzeichen || '');
+    doc.setTitle(pdfText('Unterlagen zum Unfallschaden ' + name)); doc.setAuthor('A. R.-KFZ-Sachverständiger, Abdi Rashid'); doc.setCreator('Kundenportal A. R.-KFZ-Sachverständiger');
+    function fuss(page) { page.drawText(pdfText('A. R.-KFZ-Sachverständiger · Abdi Rashid · Ferdinand-Schneider-Straße 10, 36043 Fulda · 0173 8522037 · info@ar-kfz-gutachten.de'), { x: M, y: 26, size: 7.5, font: normal, color: grau }); }
+    function seite(titel) {
+      var p = doc.addPage([W, H]);
+      if (titel) { p.drawText(pdfText(titel), { x: M, y: H - 58, size: 15, font: fett, color: dunkel }); p.drawRectangle({ x: M, y: H - 68, width: 46, height: 2, color: gold }); }
+      fuss(p); return p;
+    }
+    var pdfs = dateien.filter(function (d) { return /_pdf$/.test(d.art); });
+    var schein = dateien.filter(function (d) { return /^schein_/.test(d.art) || (d.art === 'foto' && /Fahrzeugschein/.test(d.name)); });
+    var fotos = dateien.filter(function (d) { return d.art === 'foto' && !/Fahrzeugschein/.test(d.name); });
+
+    /* Deckblatt */
+    var d1 = doc.addPage([W, H]);
+    d1.drawRectangle({ x: 0, y: H - 150, width: W, height: 150, color: dunkel });
+    try { var logo = await doc.embedPng(await (await fetch('logo.png')).arrayBuffer()); d1.drawImage(logo, { x: M, y: H - 112, width: 74, height: 74 }); } catch (e) { /* ohne Logo weiter */ }
+    d1.drawText('KFZ-SACHVERSTÄNDIGER', { x: M + 92, y: H - 72, size: 13, font: fett, color: L.rgb(1, 1, 1) });
+    d1.drawText('ABDI RASHID · FULDA', { x: M + 92, y: H - 92, size: 9.5, font: normal, color: L.rgb(0.83, 0.74, 0.58) });
+    var y = H - 215;
+    d1.drawText('Ihre Unterlagen', { x: M, y: y, size: 30, font: fett, color: dunkel }); y -= 34;
+    d1.drawText('zum Unfallschaden', { x: M, y: y, size: 30, font: fett, color: dunkel }); y -= 22;
+    d1.drawRectangle({ x: M, y: y, width: 60, height: 3, color: gold }); y -= 40;
+    [['Name', name], ['Kennzeichen', kennz], ['Erstellt am', new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })]].forEach(function (z) {
+      if (!z[1]) return;
+      d1.drawText(z[0], { x: M, y: y, size: 10.5, font: normal, color: grau }); d1.drawText(z[1], { x: M + 110, y: y, size: 13, font: fett, color: dunkel }); y -= 26;
+    });
+    y -= 22; d1.drawText('In dieser Mappe', { x: M, y: y, size: 13, font: fett, color: dunkel }); y -= 26;
+    var inhalt = [];
+    pdfs.forEach(function (d) { inhalt.push(d.art === 'vollmacht_pdf' ? 'Vollmacht für den Rechtsanwalt' : 'Fragebogen mit Auftrag'); });
+    if (schein.length) inhalt.push('Fahrzeugschein');
+    if (fotos.length) inhalt.push(fotos.length === 1 ? '1 Foto vom Fahrzeug' : fotos.length + ' Fotos vom Fahrzeug');
+    inhalt.forEach(function (t) { d1.drawRectangle({ x: M + 2, y: y + 3, width: 5, height: 5, color: gold }); d1.drawText(pdfText(t), { x: M + 20, y: y, size: 12, font: normal, color: dunkel }); y -= 22; });
+    y -= 26;
+    ['Bitte bewahren Sie diese Datei gut auf. So haben Sie alles an einem Ort.', 'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir:', '0173 8522037 · info@ar-kfz-gutachten.de'].forEach(function (t, i) {
+      d1.drawText(pdfText(t), { x: M, y: y, size: 11.5, font: i === 2 ? fett : normal, color: dunkel }); y -= 20;
+    });
+    fuss(d1);
+
+    /* Fragebogen und Vollmacht: Seiten unverändert übernehmen */
+    for (var i = 0; i < pdfs.length; i++) {
+      try {
+        var quelle = await L.PDFDocument.load(await pdfs[i].blob.arrayBuffer(), { ignoreEncryption: true });
+        (await doc.copyPages(quelle, quelle.getPageIndices())).forEach(function (pg) { doc.addPage(pg); });
+      } catch (e) { /* Datei ausgelassen */ }
+    }
+    /* Bilder: verkleinert, damit die Datei handlich bleibt */
+    async function bilder(liste, titel, proSeite, beschriftung) {
+      var hoehe = (H - 140 - (proSeite - 1) * 34) / proSeite - 22, p = null;
+      for (var k = 0; k < liste.length; k++) {
+        if (fortschritt) fortschritt(liste[k].name);
+        var b; try { b = await bildKleiner(liste[k].blob, 1600, 0.72); } catch (e) { continue; }
+        var img; try { img = await doc.embedJpg(b.bytes); } catch (e2) { continue; }
+        var platz = k % proSeite; if (platz === 0) p = seite(titel);
+        var m = Math.min((W - 2 * M) / b.w, hoehe / b.h), w = b.w * m, h = b.h * m;
+        var oben = H - 88 - platz * (hoehe + 56);
+        p.drawImage(img, { x: M + (W - 2 * M - w) / 2, y: oben - h, width: w, height: h });
+        p.drawText(pdfText(beschriftung(liste[k].name)), { x: M, y: oben - h - 16, size: 10.5, font: normal, color: grau });
+      }
+    }
+    await bilder(schein, 'Fahrzeugschein', 2, function (n) { return /hinten|R(ü|ue)ckseite/i.test(n) ? 'Rückseite' : 'Vorderseite'; });
+    await bilder(fotos, 'Fotos vom Fahrzeug', 2, function (n) { return n.replace(/\.[a-z]+$/i, '').replace(/^\d+\s+/, '').replace(/Uebersicht/, 'Übersicht'); });
+    return new Blob([await doc.save()], { type: 'application/pdf' });
+  }
+
   function paket(f, knopf, meldung) {
     knopf.disabled = true; meldung.className = 'small'; meldung.textContent = 'Paket wird zusammengestellt …';
     var alt = meldung.parentNode.querySelector('.versand'); if (alt) alt.remove();
@@ -240,7 +326,7 @@
       if (!r.data.length) throw new Error('Zu diesem Fall liegen noch keine Dateien vor.');
       // zip: Paket fürs Büro. zipK: Paket für den Kunden (ohne die internen Besichtigungsnotizen)
       var zip = new window.JSZip(), dir = zip.folder(ordnerName(f)), n = 0, arten = {};
-      var zipK = new window.JSZip(), dirK = zipK.folder(kundenDatei(f));
+      var zipK = new window.JSZip(), dirK = zipK.folder(kundenDatei(f)), fuerKunde = [];
       var kette = Promise.resolve();
       r.data.forEach(function (d) {
         kette = kette.then(function () { return db.storage.from('faelle').download(d.pfad); }).then(function (x) {
@@ -248,15 +334,23 @@
           // Fahrzeugschein, der mit den Fotos hochgeladen wurde, gehört zu den Unterlagen
           var schein = d.art === 'foto' && /Fahrzeugschein/.test(d.name), foto = d.art === 'foto' && !schein;
           dir.file((foto ? 'Originalfotos/' : 'Unterlagen/') + d.name, x.data);
-          if (d.art !== 'besichtigung') { dirK.file((foto ? 'Fotos/' : 'Dokumente/') + d.name, x.data); arten[schein ? 'schein_vorn' : d.art] = true; }
+          if (d.art !== 'besichtigung') { dirK.file((foto ? 'Fotos/' : 'Dokumente/') + d.name, x.data); fuerKunde.push({ art: d.art, name: d.name, blob: x.data }); arten[schein ? 'schein_vorn' : d.art] = true; }
           meldung.textContent = 'Paket wird zusammengestellt … ' + (++n) + ' von ' + r.data.length;
         });
       });
-      return kette.then(function () { return Promise.all([zip.generateAsync({ type: 'blob' }), zipK.generateAsync({ type: 'blob' })]); }).then(function (bl) {
-        var zipName = ordnerName(f) + '.zip', kName = kundenDatei(f) + '.zip', datei = null, dateiK = null;
+      return kette.then(function () {
+        meldung.textContent = 'Unterlagen für den Kunden werden als PDF erstellt …';
+        // Eine PDF-Datei ist für den Kunden am einfachsten. Klappt das nicht, bekommt er das ZIP.
+        var mappe = kundenMappe(f, fuerKunde, function () { meldung.textContent = 'Unterlagen für den Kunden werden als PDF erstellt …'; })
+          .then(function (b) { return { blob: b, pdf: true }; }, function () { return zipK.generateAsync({ type: 'blob' }).then(function (b) { return { blob: b, pdf: false }; }); });
+        return Promise.all([zip.generateAsync({ type: 'blob' }), mappe]);
+      }).then(function (erg) {
+        var bl = [erg[0], erg[1].blob], alsPdf = erg[1].pdf;
+        var zipName = ordnerName(f) + '.zip', kName = kundenDatei(f) + (alsPdf ? '.pdf' : '.zip'), datei = null, dateiK = null;
+        var betreff = 'Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' ' + f.kennzeichen : '') + ' – A. R.-KFZ-Sachverständiger';
         // iPhone/iPad: ein direkter Download landet in einer Vorschau ("In ... öffnen"). Dort stattdessen das Teilen-Menü anbieten.
         var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-        try { datei = new File([bl[0]], zipName, { type: 'application/zip' }); dateiK = new File([bl[1]], kName, { type: 'application/zip' }); } catch (e) { datei = dateiK = null; }
+        try { datei = new File([bl[0]], zipName, { type: 'application/zip' }); dateiK = new File([bl[1]], kName, { type: alsPdf ? 'application/pdf' : 'application/zip' }); } catch (e) { datei = dateiK = null; }
         var teilen = ios && datei && navigator.canShare && navigator.canShare({ files: [datei] });
         var text = kundenNachricht(f, arten);
         var feld = el('textarea', { rows: String(text.split('\n').length + 3), 'aria-label': 'Nachricht an den Kunden' }); feld.value = text;
@@ -265,11 +359,11 @@
           kopiereNachricht(feld, function (ok) {
             if (ok) kopierKnopf.textContent = '✓ Nachricht kopiert';
             meldung.className = ok ? 'small okmsg' : 'small err';
-            meldung.textContent = ok ? (teilen ? 'Die ganze Nachricht ist kopiert. Jetzt „2. Paket an Kunden senden“ tippen und den Text in WhatsApp einfügen.' : 'Die ganze Nachricht ist kopiert.') : 'Das Kopieren hat nicht geklappt. Bitte den Text unten antippen, „Alles auswählen“ und „Kopieren“.';
+            meldung.textContent = ok ? (teilen ? 'Die ganze Nachricht ist kopiert. Jetzt „2. Unterlagen an Kunden senden“ tippen und den Text in WhatsApp oder in der Mail einfügen.' : 'Die ganze Nachricht ist kopiert.') : 'Das Kopieren hat nicht geklappt. Bitte den Text unten antippen, „Alles auswählen“ und „Kopieren“.';
           });
         } } });
         var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }),
-          el('p', { cls: 'small muted', text: 'Der Kunde bekommt ein eigenes Paket ohne deine internen Notizen. Den Text kannst du vorher ändern.' }), reiheK, feld]);
+          el('p', { cls: 'small muted', text: alsPdf ? 'Der Kunde bekommt eine einzige PDF-Datei mit allem: Fragebogen, Vollmacht, Fahrzeugschein und Fotos. Deine internen Notizen sind nicht drin. Den Text kannst du vorher ändern.' : 'Der Kunde bekommt ein eigenes Paket ohne deine internen Notizen. Den Text kannst du vorher ändern.' }), reiheK, feld]);
         function fehler(e) { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bitte noch einmal tippen.'; }
         if (teilen) {
           reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket sichern (für dich)', on: { click: function () {
@@ -277,15 +371,17 @@
               .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
           } } }));
           reiheK.appendChild(kopierKnopf);
-          reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: '2. Paket an Kunden senden', on: { click: function () {
-            navigator.share({ files: [dateiK] }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Paket für den Kunden geteilt: ' + kName; })
+          reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: '2. Unterlagen an Kunden senden', on: { click: function () {
+            // Der Titel wird in der Mail-App zum Betreff
+            var was = { files: [dateiK], title: betreff }; if (!navigator.canShare(was)) was = { files: [dateiK] };
+            navigator.share(was).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Unterlagen für den Kunden geteilt: ' + kName; })
               .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
           } } }));
           meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien).';
         } else {
           laden(bl[0], zipName);
           reiheK.appendChild(kopierKnopf);
-          reiheK.appendChild(el('button', { type: 'button', text: 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
+          reiheK.appendChild(el('button', { type: 'button', text: alsPdf ? 'Kunden-Mappe laden (PDF)' : 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
           meldung.className = 'small okmsg'; meldung.textContent = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
         }
         meldung.parentNode.insertBefore(kasten, meldung.nextSibling);
