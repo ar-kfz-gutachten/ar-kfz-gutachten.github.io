@@ -266,6 +266,12 @@
   .bulkbar i { display: block; height: 100%; background: var(--ink); transition: width .3s; }
   .btn.missing { margin-top: 10px; border-color: var(--error); color: var(--error); }
   div.rev { cursor: default; }
+  .assign-img { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 6px; border: 1px solid var(--line); background: #111; display: block; }
+  .assign-list { display: grid; gap: 10px; }
+  .btn.opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%; margin: 0; }
+  .btn.opt small { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }
+  .btn.opt.cur { border-color: var(--ok); }
+  .btn.opt:disabled { opacity: .5; }
   .checking::before {
     content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 10px; vertical-align: -3px;
     border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%;
