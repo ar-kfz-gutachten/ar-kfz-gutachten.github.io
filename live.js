@@ -145,6 +145,22 @@
     }
   };
 
+  /* Büro: Ist auf diesem Gerät jemand im Büro-Bereich angemeldet, führt das Logo oben links zurück zur Übersicht. Für Kunden bleibt es ein Bild. */
+  (function () {
+    var buero = false;
+    try { for (var i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token$/.test(localStorage.key(i))) buero = true; } catch (e) { buero = false; }
+    if (!buero) return;
+    function heim() {
+      var s = window.__team && window.__team.state ? window.__team.state() : null;
+      if ((s && s.screen === 'done') || window.confirm('Zurück zur Übersicht? Was noch nicht abgesendet ist, geht verloren.')) location.href = 'buero.html';
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.brand'), function (b) {
+      b.style.cursor = 'pointer'; b.setAttribute('role', 'link'); b.tabIndex = 0; b.title = 'Zur Übersicht (Büro)';
+      b.addEventListener('click', heim);
+      b.addEventListener('keydown', function (e) { if (e.key === 'Enter') heim(); });
+    });
+  })();
+
   window.PORTAL_LIVE = {
     fall: function () { return fallVomServer || { name: '', kennz: '', standort: '–', vorschaden: '' }; },
     sendeFragebogen: function (d, docs, fotos) {

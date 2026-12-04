@@ -190,14 +190,62 @@
   }
 
   /* ---------- Foto verkleinern ---------- */
-  function shrink(file, done, fail) {
+  /* Aufnahmezeit aus den Daten des Fotos (EXIF: DateTimeOriginal). Ohne diese Angabe: null. */
+  function exifTime(v) {
+    var n = v.byteLength, base = -1, le = false;
+    for (var i = 0; i < n - 14; i++) {
+      if (v.getUint32(i) !== 0x45786966) continue;                      // "Exif"
+      for (var skip = 4; skip <= 6; skip += 2) {                         // danach 0 oder 2 Füllbytes, dann der TIFF-Kopf
+        var b = i + skip, bo = v.getUint16(b);
+        if ((bo === 0x4949 && v.getUint16(b + 2, true) === 42) || (bo === 0x4D4D && v.getUint16(b + 2, false) === 42)) { base = b; le = bo === 0x4949; break; }
+      }
+      if (base > -1) break;
+    }
+    if (base < 0) return null;
+    var u16 = function (o) { return v.getUint16(o, le); }, u32 = function (o) { return v.getUint32(o, le); };
+    function ifd(off, want) {
+      var out = {}, p = base + off; if (p + 2 > n) return out;
+      for (var k = 0, c = u16(p); k < c; k++) { var e = p + 2 + k * 12; if (e + 12 > n) break; if (want.indexOf(u16(e)) > -1) out[u16(e)] = e; }
+      return out;
+    }
+    function text(e) {
+      var cnt = u32(e + 4), o = cnt > 4 ? base + u32(e + 8) : e + 8, t = '';
+      if (o + cnt > n) return '';
+      for (var k = 0; k < cnt; k++) { var ch = v.getUint8(o + k); if (!ch) break; t += String.fromCharCode(ch); }
+      return t;
+    }
+    var i0 = ifd(u32(base + 4), [0x8769, 0x0132]), txt = '';
+    if (i0[0x8769]) { var ex = ifd(u32(i0[0x8769] + 8), [0x9003, 0x9004]); txt = ex[0x9003] ? text(ex[0x9003]) : ex[0x9004] ? text(ex[0x9004]) : ''; }
+    if (!txt && i0[0x0132]) txt = text(i0[0x0132]);
+    var m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(txt); if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    return isNaN(d.getTime()) || d.getFullYear() < 2005 || d.getTime() > Date.now() + 86400000 ? null : d;
+  }
+  function shotTime(file, done) {
+    try {
+      var fr = new FileReader();
+      fr.onerror = function () { done(null); };
+      fr.onload = function () { var t = null; try { t = exifTime(new DataView(fr.result)); } catch (e) { t = null; } done(t); };
+      fr.readAsArrayBuffer(file.slice(0, 393216));
+    } catch (e) { done(null); }
+  }
+  /* Besichtigungszeitraum: früheste bis späteste Aufnahme am Tag mit den meisten Fotos. Ohne Aufnahmezeiten: Zeit des Hochladens. */
+  function period(files) {
+    var byDay = {}, best = '';
+    files.forEach(function (f) { if (!f.photo.taken || f.shot.extra) return; var k = dmy(f.photo.at); (byDay[k] = byDay[k] || []).push(f.photo.at.getTime()); });
+    Object.keys(byDay).forEach(function (k) { if (!best || byDay[k].length > byDay[best].length) best = k; });
+    if (!best) return { from: st.start, to: st.end || new Date(), taken: false };
+    return { from: new Date(Math.min.apply(null, byDay[best])), to: new Date(Math.max.apply(null, byDay[best])), taken: true };
+  }
+  function shrink(file, done, fail) { shotTime(file, function (taken) { shrinkAt(file, taken, done, fail); }); }
+  function shrinkAt(file, taken, done, fail) {
     var url = URL.createObjectURL(file), img = new Image();
     img.onload = function () {
       var s = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
       var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      c.toBlob(function (blob) { if (blob) done({ blob: blob, url: URL.createObjectURL(blob), at: new Date(), check: 'none' }); else fail(); }, 'image/jpeg', 0.85);
+      c.toBlob(function (blob) { if (blob) done({ blob: blob, url: URL.createObjectURL(blob), at: taken || new Date(), taken: !!taken, check: 'none' }); else fail(); }, 'image/jpeg', 0.85);
     };
     img.onerror = function () { URL.revokeObjectURL(url); fail(); };
     img.src = url;
@@ -626,7 +674,7 @@
       st.end = new Date();
       if (window.PORTAL_LIVE) {
         var fl = fileList();
-        window.PORTAL_LIVE.sendeFotos(fl, reportText(fl), { beginn: st.start.toISOString(), ende: st.end.toISOString(), km: kmRead(), reifen: tiresRead(), anzahl: fl.length })
+        window.PORTAL_LIVE.sendeFotos(fl, reportText(fl), { beginn: period(fl).from.toISOString(), ende: period(fl).to.toISOString(), km: kmRead(), reifen: tiresRead(), anzahl: fl.length })
           .then(function () { go('done'); });
         return;
       }
@@ -637,21 +685,25 @@
   function tiresRead() { return list('reif').map(function (p) { return p.tire; }).filter(Boolean).join(' · '); }
   function kmRead() { var p = list('lau')[0]; return p && p.km ? Number(p.km).toLocaleString('de-DE') + ' km' : ''; }
   function reportText(files) {
-    var km = kmRead();
-    return ['Besichtigung', '', 'Fall: ' + st.c.name + ', ' + st.c.kennz, 'Standort: ' + st.c.standort, 'Datum: ' + dmy(st.start),
-      'Beginn: ' + hm(st.start) + ' Uhr', 'Ende: ' + hm(st.end) + ' Uhr',
+    var km = kmRead(), z = period(files), tag = dmy(z.from);
+    return ['Besichtigung', '', 'Fall: ' + st.c.name + ', ' + st.c.kennz, 'Standort: ' + st.c.standort, 'Datum: ' + tag,
+      'Beginn: ' + hm(z.from) + ' Uhr', 'Ende: ' + hm(z.to) + ' Uhr',
+      'Zeiten: ' + (z.taken ? 'Aufnahmezeiten der Fotos (früheste bis späteste Aufnahme)' : 'Zeitpunkt des Hochladens, die Fotos enthalten keine Aufnahmezeit'),
+      'Hochgeladen: ' + dmy(st.end) + ', ' + hm(st.end) + ' Uhr',
       'Fotos: ' + files.length].concat(km ? ['Kilometerstand (automatisch abgelesen, bitte am Foto prüfen): ' + km] : [])
       .concat(tiresRead() ? ['Reifen (automatisch abgelesen, bitte am Foto prüfen): ' + tiresRead()] : [])
       .concat(['', 'Dateien:']).concat(files.map(function (f) {
-        return '  ' + f.name + '  (' + hm(f.photo.at) + ' Uhr, ' + (f.photo.check === 'ok' ? 'automatisch geprüft' : f.photo.hand ? 'von Hand zugeordnet' : f.photo.check === 'forced' ? 'von Hand bestätigt' : 'nicht geprüft') + ')';
+        var wann = f.photo.taken ? 'aufgenommen ' + (dmy(f.photo.at) !== tag ? dmy(f.photo.at) + ', ' : '') + hm(f.photo.at) + ' Uhr' : 'ohne Aufnahmezeit';
+        return '  ' + f.name + '  (' + wann + ', ' + (f.photo.check === 'ok' ? 'automatisch geprüft' : f.photo.hand ? 'von Hand zugeordnet' : f.photo.check === 'forced' ? 'von Hand bestätigt' : 'nicht geprüft') + ')';
       })).join('\r\n');
   }
+
   function viewDone() {
     var files = fileList(), docs = window.__portal && window.__portal.docs ? window.__portal.docs() : [];
     root.appendChild(h('header', {}, [
       h('div', { cls: 'done-mark', 'aria-hidden': 'true', text: '✓' }),
       h('h1', { text: 'Vielen Dank, die Fotos sind angekommen.', style: 'margin-top:14px' }),
-      h('p', { text: files.length + ' Fotos · ' + dmy(st.start) + ', ' + hm(st.start) + ' bis ' + hm(st.end) + ' Uhr' })
+      h('p', { text: files.length + ' Fotos · ' + dmy(period(files).from) + ', ' + hm(period(files).from) + ' bis ' + hm(period(files).to) + ' Uhr' })
     ]));
     if (window.PORTAL_LIVE) {
       root.appendChild(h('div', { cls: 'card' }, [h('h2', { text: 'So geht es weiter' }),
@@ -740,6 +792,6 @@
     }
     render();
   }
-  window.__team = { init: init, render: render, demo: demo, judge: judge, seenView: seenView, slotFor: slotFor, moveTo: moveTo, bulk: bulk, missing: missing, shots: SHOTS, sampler: function () { return sampler; },
+  window.__team = { init: init, render: render, demo: demo, judge: judge, seenView: seenView, slotFor: slotFor, moveTo: moveTo, shotTime: shotTime, period: period, bulk: bulk, missing: missing, shots: SHOTS, sampler: function () { return sampler; },
     files: function () { return fileList().map(function (f) { return f.name; }); }, state: function () { return st; }, report: function () { return reportText(fileList()); } };
 })();
