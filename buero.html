@@ -216,9 +216,10 @@
     return 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
       'vielen Dank für Ihr Vertrauen. Hier sind Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an Ihrem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
       z.join('\n') + '\n\n' +
-      'Alles steht in einer Datei, Sie können sie direkt öffnen. Bitte speichern Sie sie, dann haben Sie alles an einem Ort. Wir kümmern uns jetzt um Ihr Gutachten.\n\n' +
-      (arten.vollmacht_pdf ? '⚖️ Ihr Rechtsanwalt\n' + ANWALT.name + '\n' + ANWALT.kanzlei + '\nTelefon: ' + ANWALT.telefon + '\nErreichbar: ' + ANWALT.zeiten + '\n\n' + ANWALT.ablauf + '\n\n' + ANWALT.ausnahme + '\n\n' : '') +
-      'Haben Sie Fragen zum Gutachten? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037\n\n' +
+      'Alles steht in einer Datei, Sie können sie direkt öffnen. Bitte speichern Sie sie, dann haben Sie alles an einem Ort.\n\n' +
+      'Wichtig: Das ist noch nicht das Gutachten. Wir arbeiten bereits daran, es ist in Kürze fertig.\n\n' +
+      (arten.vollmacht_pdf ? '⚖️ Ihr Rechtsanwalt: Artak Gaspar, Telefon ' + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr). Er schreibt die Versicherung an, das dauert etwa 3 bis 4 Wochen. So lange müssen Sie nichts tun. Geht es um Schmerzensgeld? Dann rufen Sie ihn bitte gleich an.\n\n' : '') +
+      'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037\n\n' +
       'Freundliche Grüße\nAbdi Rashid\nA. R.-KFZ-Sachverständiger';
   }
   // Dateiname ohne Umlaute, Klammern und Punkte (wie das Büro-Paket, das sich am iPhone teilen lässt)
@@ -309,6 +310,7 @@
       absatz(ANWALT.ausnahme, 10.5, fett, dunkel, 15);
     }
     y -= 22;
+    absatz('Wichtig: Diese Mappe ist noch nicht das Gutachten. Wir arbeiten bereits daran, es ist in Kürze fertig.', 11, fett, dunkel, 17); y -= 4;
     absatz('Bitte bewahren Sie diese Datei gut auf. So haben Sie alles an einem Ort.', 11, normal, dunkel, 17);
     absatz('Fragen zum Gutachten? Rufen Sie mich gern an oder schreiben Sie mir:', 11, normal, dunkel, 17);
     absatz('0173 8522037 · info@ar-kfz-gutachten.de', 11, fett, dunkel, 17);
@@ -402,14 +404,15 @@
             navigator.share({ files: [datei] }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Paket gesichert: ' + zipName; })
               .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
           } } }));
-          reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Unterlagen an Kunden senden', on: { click: function () {
-            // Titel = Betreff, Text = Nachricht (die Mail-App übernimmt beides)
-            var was = { files: [dateiK], title: betreff, text: feld.value };
-            if (!navigator.canShare(was)) was = { files: [dateiK], title: betreff };
-            if (!navigator.canShare(was)) was = { files: [dateiK] };
-            navigator.share(was).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Unterlagen für den Kunden geteilt: ' + kName; })
+          function sende(was, ersatz) {
+            var w = navigator.canShare(was) ? was : ersatz && navigator.canShare(ersatz) ? ersatz : { files: [dateiK] };
+            navigator.share(w).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Unterlagen für den Kunden geteilt: ' + kName; })
               .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
-          } } }));
+          }
+          // WhatsApp übernimmt den Titel als Text zur Datei: deshalb steht dort die ganze Nachricht im Titel.
+          reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
+          // Die Mail-App nimmt den Titel als Betreff und den Text als Nachricht.
+          reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: [dateiK], title: betreff, text: feld.value }, { files: [dateiK], title: betreff }); } } }));
           reiheK.appendChild(kopierKnopf);
           meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien).';
           vonSelbstKopiert.then(function (ok) {
