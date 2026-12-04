@@ -31,6 +31,14 @@
       tip: 'Zündung einschalten. Der Kilometerstand ist scharf und gut lesbar.' }
   ];
 
+  /* Stile für Zuordnen und Auswahl stehen hier im Skript und nicht in der Seite: Lädt ein Handy eine ältere,
+     zwischengespeicherte Seite zusammen mit diesem neueren Skript, sieht die Ansicht trotzdem richtig aus. */
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = ".assign-img { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 6px; border: 1px solid var(--line); background: #111; display: block; }\n.assign-list { display: grid; gap: 10px; }\n.assign-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.assign-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }\n.rev.sel { position: relative; }\n.rev.sel img { outline: 4px solid var(--brand); outline-offset: -4px; }\n.rev.sel::before { content: \"✓\"; position: absolute; top: 6px; inset-inline-end: 6px; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; }\n.btn.opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%; margin: 0; }\n.btn.opt small { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }\n.btn.opt.cur { border-color: var(--ok); }\n.btn.opt:disabled { opacity: .5; }\n.rev .pill { align-self: flex-start; max-width: 100%; white-space: normal; }";
+    document.head.appendChild(st);
+  })();
+
   /* Zusatz-Stellen: kein eigener Schritt, aber beim Hochladen mehrerer Fotos und beim Zuordnen von Hand wählbar. */
   var EXTRA = [
     { id: 'fsv', file: 'Fahrzeugschein Vorderseite', title: 'Fahrzeugschein Vorderseite', min: 0, max: 1, rank: 20, extra: true },
