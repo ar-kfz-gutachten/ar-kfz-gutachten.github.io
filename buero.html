@@ -385,7 +385,8 @@
         // iPhone/iPad: ein direkter Download landet in einer Vorschau ("In ... öffnen"). Dort stattdessen das Teilen-Menü anbieten.
         var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
         try { datei = new File([bl[0]], zipName, { type: 'application/zip' }); dateiK = new File([bl[1]], kName, { type: alsPdf ? 'application/pdf' : 'application/zip' }); } catch (e) { datei = dateiK = null; }
-        var teilen = ios && datei && navigator.canShare && navigator.canShare({ files: [datei] });
+        var kannTeilen = !!(datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] }));
+        var teilen = ios && kannTeilen;
         var text = kundenNachricht(f, arten);
         var feld = el('textarea', { rows: String(text.split('\n').length + 3), 'aria-label': 'Nachricht an den Kunden' }); feld.value = text;
         var reihe = el('div', { cls: 'row' }), reiheK = el('div', { cls: 'row' });
@@ -399,16 +400,16 @@
         var hinweis = el('p', { cls: 'small muted', text: (alsPdf ? 'Der Kunde bekommt eine einzige PDF-Datei mit allem: Fragebogen, Vollmacht, Fahrzeugschein und Fotos. Deine internen Notizen sind nicht drin.' : 'Der Kunde bekommt ein eigenes Paket ohne deine internen Notizen.') + ' Den Text kannst du vorher ändern.' });
         var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }), hinweis, reiheK, feld]);
         function fehler(e) { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bitte noch einmal tippen.'; }
+        function sende(was, ersatz) {
+          var w = navigator.canShare(was) ? was : ersatz && navigator.canShare(ersatz) ? ersatz : { files: [dateiK] };
+          navigator.share(w).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Unterlagen für den Kunden geteilt: ' + kName; })
+            .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
+        }
         if (teilen) {
           reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket sichern (für dich)', on: { click: function () {
             navigator.share({ files: [datei] }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Paket gesichert: ' + zipName; })
               .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
           } } }));
-          function sende(was, ersatz) {
-            var w = navigator.canShare(was) ? was : ersatz && navigator.canShare(ersatz) ? ersatz : { files: [dateiK] };
-            navigator.share(w).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Unterlagen für den Kunden geteilt: ' + kName; })
-              .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
-          }
           // WhatsApp übernimmt den Titel als Text zur Datei: deshalb steht dort die ganze Nachricht im Titel.
           reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
           // Die Mail-App nimmt den Titel als Betreff und den Text als Nachricht.
@@ -422,9 +423,27 @@
           });
         } else {
           laden(bl[0], zipName);
+          var fertig = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
+          if (kannTeilen) {
+            // Browser mit Teilen-Funktion (z. B. Safari am Mac): wie am Handy, die Datei hängt gleich an
+            reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
+            reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: [dateiK], title: betreff, text: feld.value }, { files: [dateiK], title: betreff }); } } }));
+          } else {
+            // Browser ohne Teilen-Funktion: Nachricht fertig öffnen, die Datei wird dazu heruntergeladen und muss nur noch hineingezogen werden
+            reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
+              laden(bl[1], kName);
+              window.open('https://wa.me/' + waNummer(f.kunde_telefon || f.notiz_handy || '') + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
+              meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der fertigen Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in den Chat ziehen.';
+            } } }));
+            reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
+              laden(bl[1], kName);
+              var m = document.createElement('a'); m.href = 'mailto:?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(feld.value); document.body.appendChild(m); m.click(); m.remove();
+              meldung.className = 'small okmsg'; meldung.textContent = 'Die E-Mail öffnet sich mit Betreff und Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in die E-Mail ziehen.';
+            } } }));
+          }
           reiheK.appendChild(el('button', { type: 'button', text: alsPdf ? 'Kunden-Mappe laden (PDF)' : 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
           reiheK.appendChild(kopierKnopf);
-          meldung.className = 'small okmsg'; meldung.textContent = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
+          meldung.className = 'small okmsg'; meldung.textContent = fertig;
           vonSelbstKopiert.then(function (ok) { if (ok) kopierKnopf.textContent = '✓ Nachricht kopiert'; });
         }
         meldung.parentNode.insertBefore(kasten, meldung.nextSibling);
