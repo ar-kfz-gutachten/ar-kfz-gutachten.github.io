@@ -31,13 +31,20 @@
       tip: 'Zündung einschalten. Der Kilometerstand ist scharf und gut lesbar.' }
   ];
 
+  /* Zusatz-Stellen: kein eigener Schritt, aber beim Hochladen mehrerer Fotos und beim Zuordnen von Hand wählbar. */
+  var EXTRA = [
+    { id: 'fsv', file: 'Fahrzeugschein Vorderseite', title: 'Fahrzeugschein Vorderseite', min: 0, max: 1, rank: 20, extra: true },
+    { id: 'fsr', file: 'Fahrzeugschein Rueckseite', title: 'Fahrzeugschein Rückseite', min: 0, max: 1, rank: 21, extra: true }
+  ];
+  var ALL = SHOTS.concat(EXTRA);
+
   /* Echte Beispielfotos je Schritt (Dateien liegen neben der Seite, Kennzeichen verpixelt). Ohne Eintrag zeigt der Schritt nur die Skizze. */
   var EXAMPLES = { vl: 'beispiele/vl.jpg', vr: 'beispiele/vr.jpg', hr: 'beispiele/hr.jpg', hl: 'beispiele/hl.jpg', ueb: 'beispiele/ueb.jpg',
     det: 'beispiele/det.jpg', vor: 'beispiele/vor.jpg', rad: 'beispiele/rad.jpg', reif: 'beispiele/reif.jpg', inn: 'beispiele/inn.jpg', lau: 'beispiele/lau.jpg' };
 
   var root, bar, backBtn, nextBtn, downloads = null, sampler = null, timer = null;
   var st = fresh();
-  function fresh() { return { screen: 'brief', c: null, idx: 0, photos: {}, start: null, end: null, noPersons: false, err: '', busy: null, issue: null, flash: '', ret: false, bulk: null, aside: [], pick: null }; }
+  function fresh() { return { screen: 'brief', c: null, idx: 0, photos: {}, start: null, end: null, noPersons: false, err: '', busy: null, issue: null, flash: '', ret: false, bulk: null, aside: [], pick: null, sel: null }; }
 
   /* ---------- Helfer ---------- */
   function h(tag, props, kids) {
@@ -61,12 +68,12 @@
       .replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim();
   }
   function list(id) { return st.photos[id] || (st.photos[id] = []); }
-  function total() { return SHOTS.reduce(function (n, s) { return n + list(s.id).length; }, 0); }
+  function total() { return ALL.reduce(function (n, s) { return n + list(s.id).length; }, 0); }
   function stopTimer() { if (timer) { clearTimeout(timer); timer = null; } }
 
   function fileList() {
     var out = [], n = 0;
-    SHOTS.slice().sort(function (a, b) { return a.rank - b.rank; }).forEach(function (s) {
+    ALL.slice().sort(function (a, b) { return a.rank - b.rank; }).forEach(function (s) {
       var ph = list(s.id);
       ph.forEach(function (p, i) {
         n++;
@@ -295,8 +302,13 @@
   /* ---------- Mehrere Fotos auf einmal: prüfen und in die Schritte einsortieren ---------- */
   var ANY = { title: 'Einordnen' };
   function slotFor(r) {
-    var seen = seenView(r), byId = {}; SHOTS.forEach(function (s) { byId[s.id] = s; });
+    var seen = seenView(r), byId = {}; ALL.forEach(function (s) { byId[s.id] = s; });
     var free = function (id) { return list(id).length < byId[id].max; };
+    if (String(r.ansicht) === 'fahrzeugschein') {
+      var want = r.schein_seite === 'rueckseite' ? 'fsr' : 'fsv', other = want === 'fsv' ? 'fsr' : 'fsv';
+      return free(want) ? want : free(other) ? other : '';
+    }
+    if (seen === 'unklar') return '';   // nicht erkannt: zur Seite legen statt falsch einsortieren
     var corner = { 'vorn links': 'vl', 'vorn rechts': 'vr', 'hinten rechts': 'hr', 'hinten links': 'hl' }[seen];
     if (corner && free(corner)) return corner;
     if (seen === 'tacho' && free('lau') && judge(byId.lau, r).ok) return 'lau';
@@ -327,8 +339,8 @@
           r = r && typeof r === 'object' ? r : {};
           var why = r.personen === true ? 'Person im Bild' : r.scharf === false ? 'unscharf oder zu dunkel' : '';
           var id = why ? '' : slotFor(r);
-          if (!id) { st.aside.push({ photo: p, why: why || 'konnte nicht zugeordnet werden' }); end(); return; }
-          var s = SHOTS.filter(function (x) { return x.id === id; })[0], v = judge(s, r);
+          if (!id) { st.aside.push({ photo: p, why: why || 'nicht erkannt' }); end(); return; }
+          var s = shotById(id), v = s.extra ? {} : judge(s, r);
           p.check = 'ok'; if (v.km) p.km = v.km; if (v.tire) p.tire = v.tire;
           list(id).push(p); end();
         }).catch(function () { st.aside.push({ photo: p, why: 'konnte nicht geprüft werden' }); end(); });
@@ -346,7 +358,7 @@
     setBar(null, '');
   }
   /* ---------- Foto von Hand zuordnen (wenn die automatische Zuordnung nicht stimmt) ---------- */
-  function shotById(id) { return SHOTS.filter(function (x) { return x.id === id; })[0]; }
+  function shotById(id) { return ALL.filter(function (x) { return x.id === id; })[0]; }
   function byHand(p) { delete p.km; delete p.tire; p.check = 'forced'; p.hand = true; return p; }
   function unplace(pick) {
     if (pick.from) { var l = list(pick.from), i = l.indexOf(pick.photo); if (i >= 0) l.splice(i, 1); }
@@ -360,36 +372,43 @@
     if (tl.length >= target.max) {
       // Einzelfoto belegt: mit der bisherigen Stelle tauschen, sonst zur Seite legen
       var old = byHand(tl.shift()), src = pick.from ? shotById(pick.from) : null;
-      if (src && src.max === 1) list(src.id).push(old); else st.aside.push({ photo: old, why: 'ersetzt, bitte neu zuordnen' });
+      if (src && src.max === 1) list(src.id).push(old); else st.aside.push({ photo: old, why: 'ersetzt' });
     }
     tl.push(byHand(pick.photo));
     return true;
   }
   function viewAssign() {
-    var pick = st.pick;
-    if (!pick || !pick.photo) { st.screen = 'review'; viewReview(); return; }
+    var picks = st.pick ? (st.pick.group || [st.pick]) : [];
+    picks = picks.filter(function (x) { return x && x.photo; });
+    if (!picks.length) { st.screen = 'review'; viewReview(); return; }
+    var one = picks.length === 1 ? picks[0] : null;
     var back = function () { st.pick = null; go('review'); };
-    root.appendChild(h('header', {}, [h('h1', { text: 'Was zeigt dieses Foto?' }), h('p', { text: 'Bitte die richtige Stelle antippen.' })]));
-    root.appendChild(h('div', { cls: 'card' }, [h('img', { cls: 'assign-img', src: pick.photo.url, alt: '' })]));
+    root.appendChild(h('header', {}, [h('h1', { text: one ? 'Was zeigt dieses Foto?' : 'Was zeigen diese Fotos?' }),
+      h('p', { text: one ? 'Bitte die richtige Stelle antippen.' : picks.length + ' Fotos ausgewählt. Bitte die richtige Stelle antippen.' })]));
+    if (one) root.appendChild(h('div', { cls: 'card' }, [h('img', { cls: 'assign-img', src: one.photo.url, alt: '' })]));
+    else root.appendChild(h('div', { cls: 'card' }, [h('div', { cls: 'assign-thumbs' }, picks.map(function (x) { return h('img', { src: x.photo.url, alt: '' }); }))]));
     var box = h('div', { cls: 'card assign-list' });
-    SHOTS.forEach(function (s) {
-      var cur = pick.from === s.id, n = list(s.id).length, full = !cur && n >= s.max;
-      var note = cur ? 'aktuell' : full && s.max === 1 ? 'belegt' : full ? 'voll' : '';
+    ALL.forEach(function (s) {
+      var here = picks.filter(function (x) { return x.from === s.id; }).length, n = list(s.id).length;
+      var cur = here === picks.length, free = s.max - n, need = picks.length - here;
+      var swap = one && !cur && free < 1 && s.max === 1, blocked = !cur && !swap && need > free;
+      var note = cur ? 'aktuell' : swap ? 'belegt' : blocked ? (s.max === 1 ? 'nur 1 Foto' : free > 0 ? 'zu wenig Platz' : 'voll') : '';
       var b = h('button', { type: 'button', cls: 'btn ghost opt' + (cur ? ' cur' : ''), on: { click: function () {
         if (cur) { back(); return; }
-        if (!moveTo(pick, s.id)) return;
+        if (blocked) return;
+        picks.forEach(function (x) { moveTo(x, s.id); });
         back();
       } } }, [
         h('span', {}, [h('span', { text: s.title }), s.seite ? h('small', { text: s.seite }) : null]),
         note ? h('span', { cls: 'pill' + (cur ? ' good' : ''), text: note }) : null
       ]);
-      if (full && s.max > 1) b.disabled = true;
+      if (blocked) b.disabled = true;
       box.appendChild(b);
     });
     root.appendChild(box);
     var more = h('div', { cls: 'card assign-list' });
-    if (pick.from) more.appendChild(h('button', { type: 'button', cls: 'linkbtn', text: 'Dieses Foto neu aufnehmen', on: { click: function () { var i = SHOTS.indexOf(shotById(pick.from)); st.pick = null; go('shot', i); } } }));
-    more.appendChild(h('button', { type: 'button', cls: 'linkbtn', text: 'Dieses Foto entfernen', on: { click: function () { unplace(pick); URL.revokeObjectURL(pick.photo.url); back(); } } }));
+    if (one && one.from && !shotById(one.from).extra) more.appendChild(h('button', { type: 'button', cls: 'linkbtn', text: 'Dieses Foto neu aufnehmen', on: { click: function () { var i = SHOTS.indexOf(shotById(one.from)); st.pick = null; go('shot', i); } } }));
+    more.appendChild(h('button', { type: 'button', cls: 'linkbtn', text: one ? 'Dieses Foto entfernen' : 'Diese Fotos entfernen', on: { click: function () { picks.forEach(function (x) { unplace(x); URL.revokeObjectURL(x.photo.url); }); back(); } } }));
     root.appendChild(more);
     setBar(back, '');
   }
@@ -531,27 +550,46 @@
   function viewReview() {
     var files = fileList();
     var unchecked = files.filter(function (f) { return f.photo.check !== 'ok'; }).length;
-    var open = missing();
+    var open = missing(), choosing = !!st.sel;
     st.ret = true;
-    root.appendChild(h('header', {}, [h('h1', { text: 'Kontrolle' }), h('p', { text: files.length + ' Fotos. Liegt ein Foto an der falschen Stelle? Antippen und richtig zuordnen.' })]));
-    if (open.length) {
+    /* Auswahl-Modus: mehrere Fotos antippen und zusammen zuordnen */
+    function selIndex(photo) { for (var i = 0; i < st.sel.length; i++) if (st.sel[i].photo === photo) return i; return -1; }
+    function selBar() {
+      var n = st.sel.length;
+      setBar(function () { st.sel = null; render(); }, n ? (n === 1 ? '1 Foto zuordnen' : n + ' Fotos zuordnen') : '', function () {
+        if (!st.sel || !st.sel.length) return;
+        st.pick = { group: st.sel.slice() }; st.sel = null; go('assign');
+      });
+    }
+    function tap(tile, pick) {
+      if (!choosing) { st.pick = pick; go('assign'); return; }
+      var i = selIndex(pick.photo);
+      if (i > -1) st.sel.splice(i, 1); else st.sel.push(pick);
+      tile.classList.toggle('sel', i < 0); tile.setAttribute('aria-pressed', i < 0 ? 'true' : 'false'); selBar();
+    }
+    root.appendChild(h('header', {}, choosing
+      ? [h('h1', { text: 'Fotos auswählen' }), h('p', { text: 'Tippen Sie alle Fotos an, die zusammengehören. Dann unten auf „zuordnen“ tippen.' })]
+      : [h('h1', { text: 'Kontrolle' }), h('p', { text: files.length + ' Fotos. Liegt ein Foto an der falschen Stelle? Antippen und richtig zuordnen.' })]));
+    if (open.length && !choosing) {
       var todo = h('div', { cls: 'card' }, [h('h2', { text: open.length === 1 ? 'Ein Foto fehlt noch' : open.length + ' Fotos fehlen noch' })]);
       open.forEach(function (s) {
         todo.appendChild(h('button', { type: 'button', cls: 'btn ghost shoot missing', text: s.title + ' aufnehmen', on: { click: function () { go('shot', SHOTS.indexOf(s)); } } }));
       });
       root.appendChild(todo);
     }
+    if (!choosing && files.length + st.aside.length > 1) root.appendChild(h('button', { type: 'button', cls: 'btn ghost', text: 'Mehrere Fotos auf einmal zuordnen', on: { click: function () { st.sel = []; render(); } } }));
     if (st.aside.length) {
       var as = h('div', { cls: 'card' }, [h('h2', { text: st.aside.length === 1 ? 'Ein Foto wurde nicht übernommen' : st.aside.length + ' Fotos wurden nicht übernommen' }),
         h('p', { cls: 'small', text: 'Diese Fotos sind nicht dabei. Antippen, um ein Foto selbst zuzuordnen.' })]);
       var ag = h('div', { cls: 'review' });
       st.aside.forEach(function (a) {
         if (!a.photo) { ag.appendChild(h('div', { cls: 'rev' }, [h('span', { cls: 'pill', text: a.why })])); return; }
-        ag.appendChild(h('button', { type: 'button', cls: 'rev', on: { click: function () { st.pick = { from: null, photo: a.photo }; go('assign'); } } }, [h('img', { src: a.photo.url, alt: '' }), h('span', { cls: 'pill', text: a.why })]));
+        var t = h('button', { type: 'button', cls: 'rev', on: { click: function () { tap(t, { from: null, photo: a.photo }); } } }, [h('img', { src: a.photo.url, alt: '' }), h('span', { cls: 'pill', text: a.why })]);
+        ag.appendChild(t);
       });
       as.appendChild(ag); root.appendChild(as);
     }
-    var extra = SHOTS.filter(function (s) { return !required(s) && !list(s.id).length; });
+    var extra = choosing ? [] : SHOTS.filter(function (s) { return !required(s) && !list(s.id).length; });
     if (extra.length) {
       var ex = h('div', { cls: 'card' }, [h('h2', { text: 'Falls vorhanden' })]);
       extra.forEach(function (s) { ex.appendChild(h('button', { type: 'button', cls: 'linkbtn', text: s.title + ' hinzufügen', on: { click: function () { go('shot', SHOTS.indexOf(s)); } } })); });
@@ -559,12 +597,14 @@
     }
     var grid = h('div', { cls: 'review' });
     files.forEach(function (f) {
-      grid.appendChild(h('button', { type: 'button', cls: 'rev', on: { click: function () { st.pick = { from: f.shot.id, photo: f.photo }; go('assign'); } } }, [
+      var t = h('button', { type: 'button', cls: 'rev', on: { click: function () { tap(t, { from: f.shot.id, photo: f.photo }); } } }, [
         h('img', { src: f.photo.url, alt: '' }), h('code', { text: f.name }),
         h('span', { cls: 'pill' + (f.photo.check === 'ok' ? ' good' : ''), text: f.photo.check === 'ok' ? 'geprüft' : f.photo.hand ? 'von Hand zugeordnet' : f.photo.check === 'forced' ? 'von Hand bestätigt' : 'nicht geprüft' })
-      ]));
+      ]);
+      grid.appendChild(t);
     });
     root.appendChild(h('div', { cls: 'card' }, [grid]));
+    if (choosing) { selBar(); return; }
     if (unchecked) {
       var box = h('input', { type: 'checkbox', id: 'team-nop' }); box.checked = st.noPersons;
       box.addEventListener('change', function () { st.noPersons = box.checked; if (box.checked && st.err) { st.err = ''; render(); } });
@@ -651,7 +691,7 @@
   }
   function reset() {
     stopTimer();
-    SHOTS.forEach(function (s) { list(s.id).forEach(function (p) { URL.revokeObjectURL(p.url); }); });
+    ALL.forEach(function (s) { list(s.id).forEach(function (p) { URL.revokeObjectURL(p.url); }); });
     st = fresh(); render(); window.scrollTo(0, 0);
   }
 

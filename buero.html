@@ -245,8 +245,10 @@
       r.data.forEach(function (d) {
         kette = kette.then(function () { return db.storage.from('faelle').download(d.pfad); }).then(function (x) {
           if (x.error) throw x.error;
-          dir.file((d.art === 'foto' ? 'Originalfotos/' : 'Unterlagen/') + d.name, x.data);
-          if (d.art !== 'besichtigung') { dirK.file((d.art === 'foto' ? 'Fotos/' : 'Dokumente/') + d.name, x.data); arten[d.art] = true; }
+          // Fahrzeugschein, der mit den Fotos hochgeladen wurde, gehört zu den Unterlagen
+          var schein = d.art === 'foto' && /Fahrzeugschein/.test(d.name), foto = d.art === 'foto' && !schein;
+          dir.file((foto ? 'Originalfotos/' : 'Unterlagen/') + d.name, x.data);
+          if (d.art !== 'besichtigung') { dirK.file((foto ? 'Fotos/' : 'Dokumente/') + d.name, x.data); arten[schein ? 'schein_vorn' : d.art] = true; }
           meldung.textContent = 'Paket wird zusammengestellt … ' + (++n) + ' von ' + r.data.length;
         });
       });
