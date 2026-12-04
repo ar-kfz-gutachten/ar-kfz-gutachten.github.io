@@ -30,6 +30,10 @@
   button:focus-visible, input:focus-visible { outline:3px solid var(--accent-deep); outline-offset:2px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   .err { color:var(--error); font-weight:600; } .okmsg { color:var(--ok); font-weight:600; }
+  .bes { border-top:1px solid var(--line); margin-top:14px; padding-top:4px; } .bes h3 { font-size:17px; margin:12px 0 4px; }
+  .bes .eintrag { background:var(--field); border:1px solid var(--line); border-radius:var(--r); padding:10px 14px; margin:8px 0; } .bes .eintrag p { white-space:pre-wrap; margin:4px 0 6px; }
+  .bes textarea { width:100%; font:inherit; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; margin-top:8px; }
+  .bes .linkbtn, .versand .linkbtn { background:none; border:0; padding:0; min-height:0; color:var(--muted); font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; }
   .versand { margin-top:4px; } .versand h3 { font-size:17px; margin:18px 0 4px; } .versand .row { margin:8px 0 10px; } .versand textarea { width:100%; font:inherit; font-size:15px; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; }
   .chip { display:inline-block; font-size:13px; font-weight:700; letter-spacing:.04em; padding:3px 10px; border-radius:99px; background:#ebe6dc; color:var(--muted); }
   .chip.voll { background:#dcebe2; color:var(--ok); } .chip.teil { background:#f1e7d6; color:var(--accent-deep); } .chip.zu { background:#e4e4e4; } .chip.wr { background:#f3dcd9; color:var(--error); }
@@ -108,7 +112,7 @@
   if (!K.url || !K.key) { $('fatal').hidden = false; $('fatal').textContent = 'Die Verbindung zum Speicher ist noch nicht eingerichtet (konfig.js).'; return; }
   var db = window.supabase.createClient(K.url, K.key);
   var BASIS = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
-  var faelle = [], offen = {};   // offen: Fall-ID -> Links eingeblendet
+  var faelle = [], offen = {}, besOffen = {};   // offen: Fall-ID -> Links eingeblendet
 
   function el(tag, attrs, kids) {
     var e = document.createElement(tag);
@@ -141,6 +145,62 @@
     else window.prompt('Link kopieren:', text);
   }
 
+  /* ---------- Besonderheiten: Notizen je Fall, immer wieder ergänzbar. Rechtschreibung wird beim Speichern korrigiert. ---------- */
+  function besText(f) {
+    var e = f.besonderheiten || []; if (!e.length) return '';
+    return ['Besonderheiten', '', 'Fall: ' + (f.kunde_name || f.notiz || '') + (f.kennzeichen ? ', ' + f.kennzeichen : ''), ''].concat(e.map(function (x) { return datum(x.am) + '\r\n' + String(x.text).replace(/\r?\n/g, '\r\n') + '\r\n'; })).join('\r\n');
+  }
+  function besKnopfText(f) { var n = (f.besonderheiten || []).length; return 'Besonderheiten' + (n ? ' (' + n + ')' : ''); }
+  function besSpeichere(f, liste) {
+    return db.from('faelle').update({ besonderheiten: liste }).eq('id', f.id).then(function (u) { if (u.error) throw u.error; f.besonderheiten = liste; });
+  }
+  function besFuelle(f, box, knopf) {
+    var schluessel = 'bes-entwurf-' + f.id, entwurf = '';
+    try { entwurf = localStorage.getItem(schluessel) || ''; } catch (e) { entwurf = ''; }
+    box.textContent = '';
+    box.appendChild(el('h3', { text: 'Besonderheiten' }));
+    box.appendChild(el('p', { cls: 'small muted', text: 'Deine Notizen zum Fall, zum Beispiel direkt von der Besichtigung: Schaden, Vorschäden, Absprachen. Der Kunde sieht sie nicht. Rechtschreibung wird beim Speichern korrigiert.' }));
+    (f.besonderheiten || []).forEach(function (x, i) {
+      var weg = el('button', { type: 'button', cls: 'linkbtn', text: 'Entfernen', on: { click: function () {
+        if (!weg.dataset.sicher) { weg.dataset.sicher = '1'; weg.textContent = 'Wirklich entfernen?'; setTimeout(function () { delete weg.dataset.sicher; weg.textContent = 'Entfernen'; }, 5000); return; }
+        var liste = (f.besonderheiten || []).filter(function (y, j) { return j !== i; });
+        besSpeichere(f, liste).then(function () { knopf.textContent = besKnopfText(f); besFuelle(f, box, knopf); }, function () { status.className = 'small err'; status.textContent = 'Das Entfernen hat nicht geklappt.'; });
+      } } });
+      box.appendChild(el('div', { cls: 'eintrag' }, [el('span', { cls: 'small muted', text: datum(x.am) + (x.korrigiert === false ? ' · nicht korrigiert' : '') }), el('p', { text: x.text }), weg]));
+    });
+    var feld = el('textarea', { rows: '5', placeholder: 'Neuer Eintrag, zum Beispiel: Kratzer Tür hinten links ist ein Vorschaden. Stoßfänger vorn gebrochen.', 'aria-label': 'Neuer Eintrag' });
+    feld.value = entwurf;
+    feld.addEventListener('input', function () { try { localStorage.setItem(schluessel, feld.value); } catch (e) { /* ohne Zwischenspeicher weiter */ } });
+    var status = el('p', { cls: 'small', role: 'status' });
+    var speichern = el('button', { type: 'button', cls: 'primary', text: 'Eintrag speichern', on: { click: function () {
+      var roh = feld.value.trim();
+      if (!roh) { status.className = 'small err'; status.textContent = 'Bitte erst etwas eintragen.'; return; }
+      speichern.disabled = true; status.className = 'small'; status.textContent = 'Wird korrigiert und gespeichert …';
+      db.auth.getSession().then(function (se) {
+        return fetch(K.url + '/functions/v1/portal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + se.data.session.access_token }, body: JSON.stringify({ aktion: 'korrigieren', text: roh }) }).then(function (r) { return r.json(); });
+      }).catch(function () { return null; }).then(function (j) {
+        var korr = !!(j && j.ok && j.korrigiert && j.text), text = korr ? String(j.text) : roh;
+        // Stand frisch holen, damit ein Eintrag von einem anderen Gerät nicht überschrieben wird
+        return db.from('faelle').select('besonderheiten').eq('id', f.id).single().then(function (r) {
+          if (r.error) throw r.error;
+          var neu = { am: new Date().toISOString(), text: text }; if (!korr) neu.korrigiert = false;
+          return besSpeichere(f, (r.data.besonderheiten || []).concat([neu]));
+        });
+      }).then(function () {
+        try { localStorage.removeItem(schluessel); } catch (e) { /* egal */ }
+        knopf.textContent = besKnopfText(f); besFuelle(f, box, knopf);
+      }, function (e) {
+        speichern.disabled = false; status.className = 'small err';
+        status.textContent = 'Das Speichern hat nicht geklappt. Dein Text steht noch im Feld. ' + (e && e.message ? e.message : '');
+      });
+    } } });
+    box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [speichern])); box.appendChild(status);
+  }
+  function beschaeftigt() {      // dann wird die Liste nicht von selbst neu aufgebaut (sonst wären offene Felder und Knöpfe weg)
+    var a = document.activeElement;
+    return !!document.querySelector('#liste .versand') || Object.keys(besOffen).some(function (k) { return besOffen[k]; }) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
+  }
+
   function zeichne() {
     var box = $('liste'); box.textContent = '';
     if (!faelle.length) { box.appendChild(el('p', { cls: 'muted', text: 'Noch kein Fall angelegt.' })); return; }
@@ -159,6 +219,13 @@
       if (!zu && !f.fotos_am) aktionen.appendChild(el('a', { cls: 'btnlink', href: kundenLink(f) + '#fotos', target: '_blank', rel: 'noopener', text: 'Fotos selbst hochladen' }));
       if (f.fragebogen_am || f.fotos_am) aktionen.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket laden (ZIP)', on: { click: function () { paket(f, this, meldung); } } }));
       if (!zu && (f.fragebogen_am || f.fotos_am)) aktionen.appendChild(el('button', { type: 'button', text: 'Abschließen', on: { click: function () { abschliessen(f, meldung); } } }));
+      var besBox = el('div', { cls: 'bes' }); besBox.hidden = !besOffen[f.id];
+      var besKnopf = el('button', { type: 'button', text: besKnopfText(f), on: { click: function () {
+        besOffen[f.id] = !besOffen[f.id]; besBox.hidden = !besOffen[f.id];
+        if (besOffen[f.id]) besFuelle(f, besBox, besKnopf);
+      } } });
+      aktionen.appendChild(besKnopf);
+      if (besOffen[f.id]) besFuelle(f, besBox, besKnopf);
       var loesch = el('button', { type: 'button', cls: 'danger', text: 'Löschen', on: { click: function () {
         if (loesch.dataset.sicher) { loeschen(f, loesch, meldung); return; }
         loesch.dataset.sicher = '1'; loesch.textContent = 'Wirklich endgültig löschen?';
@@ -186,13 +253,13 @@
           mb = el('button', { type: 'button', text: 'Foto-Link für Mitarbeiter kopieren', on: { click: function () { kopiere(m, mb); } } })
         ]));
       }
-      karte.appendChild(aktionen); karte.appendChild(meldung);
+      karte.appendChild(aktionen); karte.appendChild(meldung); karte.appendChild(besBox);
       box.appendChild(karte);
     });
   }
 
   function lade() {
-    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz, geoeffnet_am, aktiv_am, schritt, ohne_anwalt:daten->>ohneAnwalt').order('angelegt_am', { ascending: false }).limit(200)
+    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz, geoeffnet_am, aktiv_am, schritt, besonderheiten, ohne_anwalt:daten->>ohneAnwalt').order('angelegt_am', { ascending: false }).limit(200)
       .then(function (r) {
         if (r.error) throw r.error;
         faelle = r.data.map(function (f) { var p = (f.notiz || '').split(' | Handy: '); f.notiz = p[0]; f.notiz_handy = p[1] || ''; return f; });
@@ -361,6 +428,7 @@
       r.data.forEach(function (d) { if (d.art !== 'besichtigung') arten[d.art === 'foto' && /Fahrzeugschein/.test(d.name) ? 'schein_vorn' : d.art] = true; });
       if (textDa) textDa(kundenNachricht(f, arten));
       var zipK = new window.JSZip(), dirK = zipK.folder(kundenDatei(f)), fuerKunde = [];
+      if (besText(f)) dir.file('Unterlagen/Besonderheiten.txt', besText(f));
       var kette = Promise.resolve();
       r.data.forEach(function (d) {
         kette = kette.then(function () { return db.storage.from('faelle').download(d.pfad); }).then(function (x) {
@@ -446,6 +514,7 @@
           meldung.className = 'small okmsg'; meldung.textContent = fertig;
           vonSelbstKopiert.then(function (ok) { if (ok) kopierKnopf.textContent = '✓ Nachricht kopiert'; });
         }
+        kasten.appendChild(el('button', { type: 'button', cls: 'linkbtn', text: 'Schließen', on: { click: function () { kasten.remove(); } } }));
         meldung.parentNode.insertBefore(kasten, meldung.nextSibling);
       });
     }).catch(function (e) { if (textFehlt) textFehlt(new Error('kein Text')); meldung.className = 'small err'; meldung.textContent = 'Das Paket konnte nicht geladen werden. ' + (e && e.message ? e.message : ''); })
@@ -495,7 +564,7 @@
   });
 
   var setzeNeu = /type=recovery/.test(location.hash);
-  setInterval(function () { if (!$('buero').hidden && !document.hidden) lade().catch(function () {}); }, 60000);   // Stand jede Minute auffrischen
+  setInterval(function () { if (!$('buero').hidden && !document.hidden && !beschaeftigt()) lade().catch(function () {}); }, 60000);   // Stand jede Minute auffrischen
   function zeige(angemeldet) {
     if (setzeNeu) { $('anmeldung').hidden = true; $('buero').hidden = true; $('abmelden').hidden = true; $('neuesPasswort').hidden = false; return; }
     $('neuesPasswort').hidden = true;
