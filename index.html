@@ -1319,7 +1319,7 @@
     nurVollmacht: function (fall) {
       state.nurVollmacht = true; state.ohneAnwalt = false;
       Object.keys(fall || {}).forEach(function (k) { var e = $(k); if (e && typeof fall[k] === 'string' && 'value' in e) e.value = fall[k]; });
-      $('ohneAnwaltBox').hidden = true; show(5, true); $('back').hidden = true; $('progress').hidden = true;
+      $('ohneAnwaltBox').hidden = true; show(5, true); $('back').hidden = true; $('progress').hidden = true; $('next').textContent = 'Vollmacht unterschreiben und absenden';
     }
   };
   init();
