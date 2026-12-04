@@ -34,7 +34,7 @@
   .bes .eintrag { background:var(--field); border:1px solid var(--line); border-radius:var(--r); padding:10px 14px; margin:8px 0; } .bes .eintrag p { white-space:pre-wrap; margin:4px 0 6px; }
   .bes textarea { width:100%; font:inherit; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; margin-top:8px; }
   .bes .linkbtn, .versand .linkbtn { background:none; border:0; padding:0; min-height:0; color:var(--muted); font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; }
-  .versand .anrede { align-items:center; } .versand .anrede button { min-height:40px; min-width:64px; }
+  .anrede { align-items:center; } .anrede button { min-height:40px; min-width:64px; } .vorschau { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px; }
   .versand { margin-top:4px; } .versand h3 { font-size:17px; margin:18px 0 4px; } .versand .row { margin:8px 0 10px; } .versand textarea { width:100%; font:inherit; font-size:15px; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; }
   .chip { display:inline-block; font-size:13px; font-weight:700; letter-spacing:.04em; padding:3px 10px; border-radius:99px; background:#ebe6dc; color:var(--muted); }
   .chip.voll { background:#dcebe2; color:var(--ok); } .chip.teil { background:#f1e7d6; color:var(--accent-deep); } .chip.zu { background:#e4e4e4; } .chip.wr { background:#f3dcd9; color:var(--error); }
@@ -133,10 +133,16 @@
   }
   function kundenLink(f) { return BASIS + '?f=' + f.token; }
   function waNummer(n) { var d = String(n || '').replace(/\D/g, ''); if (!d) return ''; if (d.indexOf('00') === 0) return d.slice(2); if (d.charAt(0) === '0') return '49' + d.slice(1); return d; }
-  function waLink(f) {
-    var text = 'Guten Tag, hier ist das Kfz-Sachverständigenbüro Abdi Rashid. Über diesen Link können Sie Ihre Angaben machen, unterschreiben und die Fotos hochladen: ' + kundenLink(f);
-    return 'https://wa.me/' + waNummer(f.kunde_telefon || (f.notiz_handy || '')) + '?text=' + encodeURIComponent(text);
+  function einladung(f, du) {
+    return (du ? 'Hallo, herzlichen Dank für deine Kontaktaufnahme. Hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Anbei erhältst du einen Link. Dort kannst du deine Angaben machen, unterschreiben und die Fotos hochladen:'
+      : 'Guten Tag, herzlichen Dank für Ihre Kontaktaufnahme. Hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Anbei erhalten Sie einen Link. Dort können Sie Ihre Angaben machen, unterschreiben und die Fotos hochladen:') + '\n' + kundenLink(f);
   }
+  function vollmachtNachricht(f, du) {
+    return (du ? 'Hallo, hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Über diesen Link kannst du die Vollmacht für den Rechtsanwalt unterschreiben, das dauert eine Minute:'
+      : 'Guten Tag, hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Über diesen Link können Sie die Vollmacht für den Rechtsanwalt unterschreiben, das dauert eine Minute:') + '\n' + kundenLink(f) + '#vollmacht';
+  }
+  function waMit(f, text) { return 'https://wa.me/' + waNummer(f.kunde_telefon || f.notiz_handy || '') + '?text=' + encodeURIComponent(text); }
+  function waLink(f) { return waMit(f, einladung(f, anredeDu(f))); }
   var STATUS = { offen: ['Wartet auf Kunde', ''], fragebogen: ['Fragebogen da, Fotos fehlen', 'teil'], vollstaendig: ['Vollständig', 'voll'], abgeschlossen: ['Abgeschlossen', 'zu'], widerrufen: ['Widerrufen', 'wr'] };
 
   function kopiere(text, knopf) {
@@ -238,21 +244,25 @@
         info, zu ? null : stand
       ]);
       if (ohneAnwalt && !zu) {
-        var vl = kundenLink(f) + '#vollmacht', vb, vtext = 'Guten Tag, hier ist das Kfz-Sachverständigenbüro Abdi Rashid. Über diesen Link können Sie die Vollmacht für den Rechtsanwalt unterschreiben, das dauert eine Minute: ' + vl;
-        karte.appendChild(el('div', { cls: 'row' }, [
-          vb = el('button', { type: 'button', text: 'Vollmacht-Link kopieren', on: { click: function () { kopiere(vl, vb); } } }),
-          el('a', { cls: 'btnlink', href: 'https://wa.me/' + waNummer(f.kunde_telefon || f.notiz_handy || '') + '?text=' + encodeURIComponent(vtext), target: '_blank', rel: 'noopener', text: 'Vollmacht-Link per WhatsApp' })
-        ]));
+        var vl = kundenLink(f) + '#vollmacht', vb;
+        var va = el('a', { cls: 'btnlink', href: waMit(f, vollmachtNachricht(f, anredeDu(f))), target: '_blank', rel: 'noopener', text: 'Vollmacht-Link per WhatsApp' });
+        karte.appendChild(el('div', { cls: 'row' }, [vb = el('button', { type: 'button', text: 'Vollmacht-Link kopieren', on: { click: function () { kopiere(vl, vb); } } }), va]));
+        karte.appendChild(anredeSchalter(f, function (d) { va.href = waMit(f, vollmachtNachricht(f, d)); }));
       }
       if (offen[f.id] && !zu) {
-        var k = kundenLink(f), m = k + '#fotos', kb, mb;
+        var k = kundenLink(f), m = k + '#fotos', kb, mb, tb;
+        var wa = el('a', { cls: 'btnlink', href: waLink(f), target: '_blank', rel: 'noopener', text: 'Per WhatsApp senden' });
+        var vorschau = el('p', { cls: 'small muted vorschau', text: einladung(f, anredeDu(f)) });
         karte.appendChild(el('p', { cls: 'small', text: 'Link für den Kunden (Fragebogen, Unterschrift, Fotos):' }));
         karte.appendChild(el('div', { cls: 'link', text: k }));
+        karte.appendChild(anredeSchalter(f, function (d) { wa.href = waLink(f); vorschau.textContent = einladung(f, d); }));
         karte.appendChild(el('div', { cls: 'row' }, [
+          wa,
+          tb = el('button', { type: 'button', text: 'Nachricht mit Link kopieren', on: { click: function () { kopiere(einladung(f, anredeDu(f)), tb); } } }),
           kb = el('button', { type: 'button', text: 'Kunden-Link kopieren', on: { click: function () { kopiere(k, kb); } } }),
-          el('a', { cls: 'btnlink', href: waLink(f), target: '_blank', rel: 'noopener', text: 'Per WhatsApp senden' }),
           mb = el('button', { type: 'button', text: 'Foto-Link für Mitarbeiter kopieren', on: { click: function () { kopiere(m, mb); } } })
         ]));
+        karte.appendChild(vorschau);
       }
       karte.appendChild(aktionen); karte.appendChild(meldung); karte.appendChild(besBox);
       box.appendChild(karte);
@@ -277,7 +287,18 @@
     ablaufDu: 'Der Rechtsanwalt schreibt die Versicherung an und kümmert sich um alles. Das dauert etwa 3 bis 4 Wochen. In dieser Zeit musst du nichts tun und brauchst dort nicht anzurufen.',
     ausnahmeDu: 'Wurdest du beim Unfall verletzt und geht es um Schmerzensgeld? Dann ruf den Rechtsanwalt bitte gleich an.'
   };
-  function anredeDu(f) { try { return localStorage.getItem('anrede-' + f.id) === 'du'; } catch (e) { return false; } }
+  function anredeDu(f) { try { return localStorage.getItem('anrede-' + f.id) !== 'sie'; } catch (e) { return true; } }
+  /* Umschalter Du/Sie für einen Fall: merkt die Wahl und meldet sie an geaendert(du) */
+  function anredeSchalter(f, geaendert) {
+    var duK = el('button', { type: 'button', text: 'Du' }), sieK = el('button', { type: 'button', text: 'Sie' });
+    function zeige() { var d = anredeDu(f); duK.className = d ? 'primary' : ''; sieK.className = d ? '' : 'primary'; duK.setAttribute('aria-pressed', d ? 'true' : 'false'); sieK.setAttribute('aria-pressed', d ? 'false' : 'true'); }
+    function setze(d) { if (d === anredeDu(f)) return; merkeAnrede(f, d); zeige(); geaendert(d); }
+    duK.addEventListener('click', function () { setze(true); }); sieK.addEventListener('click', function () { setze(false); });
+    zeige();
+    var zeile = el('div', { cls: 'row anrede' }, [el('span', { cls: 'small', text: 'Anrede:' }), duK, sieK]);
+    zeile.sperre = function (an) { duK.disabled = sieK.disabled = an; };
+    return zeile;
+  }
   function merkeAnrede(f, du) { try { localStorage.setItem('anrede-' + f.id, du ? 'du' : 'sie'); } catch (e) { /* ohne Merken weiter */ } }
   function kundenBetreff(f, du) { return (du ? 'Deine' : 'Ihre') + ' Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' ' + f.kennzeichen : '') + ' – A. R.-KFZ-Sachverständiger'; }
   function kundenNachricht(f, arten, du) {
@@ -481,26 +502,19 @@
         } } });
         var hinweis = el('p', { cls: 'small muted', text: (alsPdf ? 'Der Kunde bekommt eine einzige PDF-Datei mit allem: Fragebogen, Vollmacht, Fahrzeugschein und Fotos. Deine internen Notizen sind nicht drin.' : 'Der Kunde bekommt ein eigenes Paket ohne deine internen Notizen.') + ' Den Text kannst du vorher ändern.' });
         /* Anrede: Sie oder Du. Die Wahl gilt für Nachricht, Betreff und Deckblatt der Mappe und wird für diesen Fall gemerkt. */
-        var sieKnopf = el('button', { type: 'button', text: 'Sie' }), duKnopf = el('button', { type: 'button', text: 'Du' });
-        function zeigeAnrede() { sieKnopf.className = du ? '' : 'primary'; duKnopf.className = du ? 'primary' : ''; sieKnopf.setAttribute('aria-pressed', du ? 'false' : 'true'); duKnopf.setAttribute('aria-pressed', du ? 'true' : 'false'); }
-        function setzeAnrede(neuDu) {
-          if (neuDu === du) return;
-          du = neuDu; merkeAnrede(f, du); zeigeAnrede();
-          betreff = kundenBetreff(f, du); feld.value = kundenNachricht(f, arten, du);
+        var anredeZeile = anredeSchalter(f, function (neuDu) {
+          du = neuDu; betreff = kundenBetreff(f, du); feld.value = kundenNachricht(f, arten, du);
           try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(feld.value).then(function () { kopierKnopf.textContent = '✓ Nachricht kopiert'; }, function () { kopierKnopf.textContent = 'Nachricht kopieren'; }); } catch (e) { /* dann von Hand kopieren */ }
           if (!alsPdf) return;
           // Das Deckblatt der Mappe nennt die Anrede auch: Mappe neu erstellen, so lange sind die Sende-Knöpfe gesperrt
-          var gesperrt = Array.prototype.slice.call(reiheK.querySelectorAll('button')); gesperrt.forEach(function (b) { b.disabled = true; }); sieKnopf.disabled = duKnopf.disabled = true;
+          var gesperrt = Array.prototype.slice.call(reiheK.querySelectorAll('button')); gesperrt.forEach(function (b) { b.disabled = true; }); anredeZeile.sperre(true);
           meldung.className = 'small'; meldung.textContent = 'Die Mappe wird in der ' + (du ? 'Du' : 'Sie') + '-Form neu erstellt …';
           kundenMappe(f, fuerKunde, null, du).then(function (b) {
             bl[1] = b; try { dateiK = new File([b], kName, { type: 'application/pdf' }); } catch (e) { /* alte Datei bleibt */ }
             meldung.className = 'small okmsg'; meldung.textContent = 'Nachricht und Mappe stehen jetzt in der ' + (du ? 'Du' : 'Sie') + '-Form.';
           }, function () { meldung.className = 'small err'; meldung.textContent = 'Die Mappe konnte nicht neu erstellt werden. Die Nachricht ist umgestellt, die Mappe hat noch die alte Anrede.'; })
-            .then(function () { gesperrt.forEach(function (b) { b.disabled = false; }); sieKnopf.disabled = duKnopf.disabled = false; });
-        }
-        sieKnopf.addEventListener('click', function () { setzeAnrede(false); }); duKnopf.addEventListener('click', function () { setzeAnrede(true); });
-        zeigeAnrede();
-        var anredeZeile = el('div', { cls: 'row anrede' }, [el('span', { cls: 'small', text: 'Anrede:' }), sieKnopf, duKnopf]);
+            .then(function () { gesperrt.forEach(function (b) { b.disabled = false; }); anredeZeile.sperre(false); });
+        });
         var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }), hinweis, anredeZeile, reiheK, feld]);
         function fehler(e) { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bitte noch einmal tippen.'; }
         function sende(was, ersatz) {
