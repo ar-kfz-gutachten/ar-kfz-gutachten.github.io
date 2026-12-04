@@ -29,7 +29,7 @@
   button:focus-visible, input:focus-visible { outline:3px solid var(--accent-deep); outline-offset:2px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   .err { color:var(--error); font-weight:600; } .okmsg { color:var(--ok); font-weight:600; }
-  .versand { margin-top:4px; } .versand textarea { width:100%; font:inherit; font-size:15px; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; }
+  .versand { margin-top:4px; } .versand h3 { font-size:17px; margin:18px 0 4px; } .versand .row { margin:8px 0 10px; } .versand textarea { width:100%; font:inherit; font-size:15px; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; }
   .chip { display:inline-block; font-size:13px; font-weight:700; letter-spacing:.04em; padding:3px 10px; border-radius:99px; background:#ebe6dc; color:var(--muted); }
   .chip.voll { background:#dcebe2; color:var(--ok); } .chip.teil { background:#f1e7d6; color:var(--accent-deep); } .chip.zu { background:#e4e4e4; } .chip.wr { background:#f3dcd9; color:var(--error); }
   .fall .kopf { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 12px; }
@@ -207,21 +207,26 @@
     if (arten.schein_vorn || arten.schein_hinten) z.push('🪪 Fotos vom Fahrzeugschein');
     if (arten.foto) z.push('📷 Alle Fotos vom Fahrzeug');
     return 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
-      'hier sind Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an Ihrem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
+      'vielen Dank für Ihr Vertrauen. Hier sind Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an Ihrem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
       z.join('\n') + '\n\n' +
-      'Bitte speichern Sie die Datei. So haben Sie alles an einem Ort.\n\n' +
-      'Bei Fragen bin ich für Sie da: 0173 8522037\n\n' +
+      'Bitte speichern Sie die Datei, dann haben Sie alles an einem Ort. Wir kümmern uns jetzt um Ihr Gutachten.\n\n' +
+      'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037\n\n' +
       'Freundliche Grüße\nAbdi Rashid\nA. R.-KFZ-Sachverständiger';
   }
+  // Dateiname ohne Umlaute, Klammern und Punkte (wie das Büro-Paket, das sich am iPhone teilen lässt)
   function kundenDatei(f) {
-    var n = String(f.kunde_name || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
-    return 'Unfall-Unterlagen' + (n ? ' ' + n : '') + ' (A.R. KFZ-Sachverständiger)';
+    var n = ascii(f.kunde_name || '');
+    return 'Unfall-Unterlagen' + (n ? ' ' + n : '') + ' - AR KFZ-Gutachten';
   }
-  function kopiere(text, feld) {
-    var ok = false;
-    try { feld.focus(); feld.select(); feld.setSelectionRange(0, feld.value.length); ok = document.execCommand('copy'); feld.blur(); } catch (e) { ok = false; }
-    if (!ok && navigator.clipboard && navigator.clipboard.writeText) { try { navigator.clipboard.writeText(text); ok = true; } catch (e2) { ok = false; } }
-    return ok;
+  // Ganze Nachricht kopieren: ein Tipp, eine Aufgabe (eigener Name, damit kopiere() für die Links unberührt bleibt)
+  function kopiereNachricht(feld, fertig) {
+    function alt() {
+      var ok = false;
+      try { feld.focus(); feld.select(); feld.setSelectionRange(0, feld.value.length); ok = document.execCommand('copy'); window.getSelection().removeAllRanges(); feld.blur(); } catch (e) { ok = false; }
+      fertig(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(feld.value).then(function () { fertig(true); }, alt);
+    else alt();
   }
   function laden(blob, name) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
@@ -251,28 +256,34 @@
         var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
         try { datei = new File([bl[0]], zipName, { type: 'application/zip' }); dateiK = new File([bl[1]], kName, { type: 'application/zip' }); } catch (e) { datei = dateiK = null; }
         var teilen = ios && datei && navigator.canShare && navigator.canShare({ files: [datei] });
-        var feld = el('textarea', { rows: '9', 'aria-label': 'Nachricht an den Kunden' }); feld.value = kundenNachricht(f, arten);
-        var info = el('p', { cls: 'small muted', text: 'Für den Kunden: Paket ohne deine internen Notizen, dazu diese Nachricht. Du kannst den Text vorher ändern.' });
-        var reihe = el('div', { cls: 'row' });
-        var kasten = el('div', { cls: 'versand' }, [reihe, info, feld]);
-        function fehler() { meldung.className = 'small err'; meldung.textContent = 'Das hat nicht geklappt. Bitte noch einmal tippen.'; }
+        var text = kundenNachricht(f, arten);
+        var feld = el('textarea', { rows: String(text.split('\n').length + 3), 'aria-label': 'Nachricht an den Kunden' }); feld.value = text;
+        var reihe = el('div', { cls: 'row' }), reiheK = el('div', { cls: 'row' });
+        var kopierKnopf = el('button', { type: 'button', text: teilen ? '1. Nachricht kopieren' : 'Nachricht kopieren', on: { click: function () {
+          kopiereNachricht(feld, function (ok) {
+            if (ok) kopierKnopf.textContent = '✓ Nachricht kopiert';
+            meldung.className = ok ? 'small okmsg' : 'small err';
+            meldung.textContent = ok ? (teilen ? 'Die ganze Nachricht ist kopiert. Jetzt „2. Paket an Kunden senden“ tippen und den Text in WhatsApp einfügen.' : 'Die ganze Nachricht ist kopiert.') : 'Das Kopieren hat nicht geklappt. Bitte den Text unten antippen, „Alles auswählen“ und „Kopieren“.';
+          });
+        } } });
+        var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }),
+          el('p', { cls: 'small muted', text: 'Der Kunde bekommt ein eigenes Paket ohne deine internen Notizen. Den Text kannst du vorher ändern.' }), reiheK, feld]);
+        function fehler(e) { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bitte noch einmal tippen.'; }
         if (teilen) {
-          reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket sichern', on: { click: function () {
+          reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket sichern (für dich)', on: { click: function () {
             navigator.share({ files: [datei] }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Paket gesichert: ' + zipName; })
-              .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(); });
+              .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
           } } }));
-          reihe.appendChild(el('button', { type: 'button', text: 'An Kunden senden', on: { click: function () {
-            var kopiert = kopiere(feld.value, feld);
-            meldung.className = 'small okmsg'; meldung.textContent = kopiert ? 'Nachricht ist kopiert. Jetzt WhatsApp wählen und den Text bei der Datei einfügen.' : 'Jetzt WhatsApp wählen. Den Text unten bitte von Hand kopieren.';
-            navigator.share({ files: [dateiK] }).catch(function (e) { if (!e || e.name !== 'AbortError') fehler(); });
+          reiheK.appendChild(kopierKnopf);
+          reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: '2. Paket an Kunden senden', on: { click: function () {
+            navigator.share({ files: [dateiK] }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Paket für den Kunden geteilt: ' + kName; })
+              .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
           } } }));
-          meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien). „Paket sichern“ ist für dich, „An Kunden senden“ für den Kunden.';
+          meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien).';
         } else {
           laden(bl[0], zipName);
-          reihe.appendChild(el('button', { type: 'button', text: 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
-          reihe.appendChild(el('button', { type: 'button', text: 'Nachricht kopieren', on: { click: function () {
-            var kopiert = kopiere(feld.value, feld); meldung.className = 'small okmsg'; meldung.textContent = kopiert ? 'Nachricht ist kopiert.' : 'Bitte den Text unten von Hand kopieren.';
-          } } }));
+          reiheK.appendChild(kopierKnopf);
+          reiheK.appendChild(el('button', { type: 'button', text: 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
           meldung.className = 'small okmsg'; meldung.textContent = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
         }
         meldung.parentNode.insertBefore(kasten, meldung.nextSibling);
