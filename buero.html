@@ -29,6 +29,7 @@
   button:focus-visible, input:focus-visible { outline:3px solid var(--accent-deep); outline-offset:2px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   .err { color:var(--error); font-weight:600; } .okmsg { color:var(--ok); font-weight:600; }
+  .versand { margin-top:4px; } .versand textarea { width:100%; font:inherit; font-size:15px; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; }
   .chip { display:inline-block; font-size:13px; font-weight:700; letter-spacing:.04em; padding:3px 10px; border-radius:99px; background:#ebe6dc; color:var(--muted); }
   .chip.voll { background:#dcebe2; color:var(--ok); } .chip.teil { background:#f1e7d6; color:var(--accent-deep); } .chip.zu { background:#e4e4e4; } .chip.wr { background:#f3dcd9; color:var(--error); }
   .fall .kopf { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 12px; }
@@ -198,38 +199,83 @@
       });
   }
 
+  // Nachricht, die der Kunde zusammen mit seinem Paket bekommt (z. B. per WhatsApp)
+  function kundenNachricht(f, arten) {
+    var z = [];
+    if (arten.fragebogen_pdf) z.push('📄 Fragebogen mit Auftrag');
+    if (arten.vollmacht_pdf) z.push('✍️ Vollmacht für den Rechtsanwalt');
+    if (arten.schein_vorn || arten.schein_hinten) z.push('🪪 Fotos vom Fahrzeugschein');
+    if (arten.foto) z.push('📷 Alle Fotos vom Fahrzeug');
+    return 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
+      'hier sind Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an Ihrem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
+      z.join('\n') + '\n\n' +
+      'Bitte speichern Sie die Datei. So haben Sie alles an einem Ort.\n\n' +
+      'Bei Fragen bin ich für Sie da: 0173 8522037\n\n' +
+      'Freundliche Grüße\nAbdi Rashid\nA. R.-KFZ-Sachverständiger';
+  }
+  function kundenDatei(f) {
+    var n = String(f.kunde_name || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+    return 'Unfall-Unterlagen' + (n ? ' ' + n : '') + ' (A.R. KFZ-Sachverständiger)';
+  }
+  function kopiere(text, feld) {
+    var ok = false;
+    try { feld.focus(); feld.select(); feld.setSelectionRange(0, feld.value.length); ok = document.execCommand('copy'); feld.blur(); } catch (e) { ok = false; }
+    if (!ok && navigator.clipboard && navigator.clipboard.writeText) { try { navigator.clipboard.writeText(text); ok = true; } catch (e2) { ok = false; } }
+    return ok;
+  }
+  function laden(blob, name) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
+  }
   function paket(f, knopf, meldung) {
     knopf.disabled = true; meldung.className = 'small'; meldung.textContent = 'Paket wird zusammengestellt …';
+    var alt = meldung.parentNode.querySelector('.versand'); if (alt) alt.remove();
     db.from('dateien').select('art, name, pfad').eq('fall_id', f.id).order('name').then(function (r) {
       if (r.error) throw r.error;
       if (!r.data.length) throw new Error('Zu diesem Fall liegen noch keine Dateien vor.');
-      var zip = new window.JSZip(), dir = zip.folder(ordnerName(f)), n = 0;
+      // zip: Paket fürs Büro. zipK: Paket für den Kunden (ohne die internen Besichtigungsnotizen)
+      var zip = new window.JSZip(), dir = zip.folder(ordnerName(f)), n = 0, arten = {};
+      var zipK = new window.JSZip(), dirK = zipK.folder(kundenDatei(f));
       var kette = Promise.resolve();
       r.data.forEach(function (d) {
         kette = kette.then(function () { return db.storage.from('faelle').download(d.pfad); }).then(function (x) {
           if (x.error) throw x.error;
           dir.file((d.art === 'foto' ? 'Originalfotos/' : 'Unterlagen/') + d.name, x.data);
+          if (d.art !== 'besichtigung') { dirK.file((d.art === 'foto' ? 'Fotos/' : 'Dokumente/') + d.name, x.data); arten[d.art] = true; }
           meldung.textContent = 'Paket wird zusammengestellt … ' + (++n) + ' von ' + r.data.length;
         });
       });
-      return kette.then(function () { return zip.generateAsync({ type: 'blob' }); }).then(function (blob) {
-        var zipName = ordnerName(f) + '.zip', datei = null;
+      return kette.then(function () { return Promise.all([zip.generateAsync({ type: 'blob' }), zipK.generateAsync({ type: 'blob' })]); }).then(function (bl) {
+        var zipName = ordnerName(f) + '.zip', kName = kundenDatei(f) + '.zip', datei = null, dateiK = null;
         // iPhone/iPad: ein direkter Download landet in einer Vorschau ("In ... öffnen"). Dort stattdessen das Teilen-Menü anbieten.
         var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-        try { datei = new File([blob], zipName, { type: 'application/zip' }); } catch (e) { datei = null; }
-        if (ios && datei && navigator.canShare && navigator.canShare({ files: [datei] })) {
-          meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien). Jetzt auf „Paket sichern“ tippen und „In Dateien sichern“ wählen.';
-          var alt = meldung.parentNode.querySelector('.sichern'); if (alt) alt.remove();
-          var sichern = el('button', { type: 'button', cls: 'primary sichern', text: 'Paket sichern', on: { click: function () {
-            navigator.share({ files: [datei] }).then(function () { meldung.textContent = 'Paket gesichert: ' + zipName; })
-              .catch(function (e) { if (e && e.name === 'AbortError') return; meldung.className = 'small err'; meldung.textContent = 'Das Sichern hat nicht geklappt. Bitte noch einmal auf „Paket sichern“ tippen.'; });
-          } } });
-          meldung.parentNode.insertBefore(sichern, meldung.nextSibling);
-          return;
+        try { datei = new File([bl[0]], zipName, { type: 'application/zip' }); dateiK = new File([bl[1]], kName, { type: 'application/zip' }); } catch (e) { datei = dateiK = null; }
+        var teilen = ios && datei && navigator.canShare && navigator.canShare({ files: [datei] });
+        var feld = el('textarea', { rows: '9', 'aria-label': 'Nachricht an den Kunden' }); feld.value = kundenNachricht(f, arten);
+        var info = el('p', { cls: 'small muted', text: 'Für den Kunden: Paket ohne deine internen Notizen, dazu diese Nachricht. Du kannst den Text vorher ändern.' });
+        var reihe = el('div', { cls: 'row' });
+        var kasten = el('div', { cls: 'versand' }, [reihe, info, feld]);
+        function fehler() { meldung.className = 'small err'; meldung.textContent = 'Das hat nicht geklappt. Bitte noch einmal tippen.'; }
+        if (teilen) {
+          reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket sichern', on: { click: function () {
+            navigator.share({ files: [datei] }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Paket gesichert: ' + zipName; })
+              .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(); });
+          } } }));
+          reihe.appendChild(el('button', { type: 'button', text: 'An Kunden senden', on: { click: function () {
+            var kopiert = kopiere(feld.value, feld);
+            meldung.className = 'small okmsg'; meldung.textContent = kopiert ? 'Nachricht ist kopiert. Jetzt WhatsApp wählen und den Text bei der Datei einfügen.' : 'Jetzt WhatsApp wählen. Den Text unten bitte von Hand kopieren.';
+            navigator.share({ files: [dateiK] }).catch(function (e) { if (!e || e.name !== 'AbortError') fehler(); });
+          } } }));
+          meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien). „Paket sichern“ ist für dich, „An Kunden senden“ für den Kunden.';
+        } else {
+          laden(bl[0], zipName);
+          reihe.appendChild(el('button', { type: 'button', text: 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
+          reihe.appendChild(el('button', { type: 'button', text: 'Nachricht kopieren', on: { click: function () {
+            var kopiert = kopiere(feld.value, feld); meldung.className = 'small okmsg'; meldung.textContent = kopiert ? 'Nachricht ist kopiert.' : 'Bitte den Text unten von Hand kopieren.';
+          } } }));
+          meldung.className = 'small okmsg'; meldung.textContent = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
         }
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = zipName;
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
-        meldung.className = 'small okmsg'; meldung.textContent = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
+        meldung.parentNode.insertBefore(kasten, meldung.nextSibling);
       });
     }).catch(function (e) { meldung.className = 'small err'; meldung.textContent = 'Das Paket konnte nicht geladen werden. ' + (e && e.message ? e.message : ''); })
       .then(function () { knopf.disabled = false; });
