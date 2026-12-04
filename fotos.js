@@ -371,6 +371,7 @@
   }
   function go(screen, idx) {
     stopTimer(); st.screen = screen; if (idx != null) st.idx = idx;
+    if (window.PORTAL_LIVE && screen !== 'brief') window.PORTAL_LIVE.fortschritt(screen === 'shot' ? 'Fotos, Schritt ' + (st.idx + 1) + ' von ' + SHOTS.length + ' (' + SHOTS[st.idx].title + ')' : screen === 'review' ? 'Fotos, Kontrolle vor dem Absenden' : screen === 'done' ? 'Fotos abgeschickt' : 'Fotos werden einsortiert');
     st.err = ''; st.flash = ''; st.busy = null; st.issue = null;
     render(); window.scrollTo(0, 0);
   }

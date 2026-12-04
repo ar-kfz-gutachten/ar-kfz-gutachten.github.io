@@ -259,6 +259,8 @@
   .sprachen button:focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
   [dir="rtl"] input[type="tel"], [dir="rtl"] #iban, [dir="rtl"] #kennz, [dir="rtl"] #kennzGegner, [dir="rtl"] .plate, [dir="rtl"] .mono { direction: ltr; text-align: right; }
   header p.seite { font-weight: 700; color: var(--ink); background: var(--cream); border-radius: 6px; padding: 6px 12px; display: inline-block; margin: 0 0 8px; }
+  .gruende { margin: 0; padding-inline-start: 22px; }
+  .gruende li { margin: 0 0 8px; }
   .checking { text-align: center; font-weight: 600; }
   .bulkbar { height: 10px; border-radius: 5px; background: #e3ddd1; overflow: hidden; margin-top: 14px; }
   .bulkbar i { display: block; height: 100%; background: var(--ink); transition: width .3s; }
@@ -380,6 +382,7 @@
       <details><summary>Was kostet mich das Gutachten?</summary><p>Bei einem unverschuldeten Unfall zahlt die Versicherung des Unfallgegners das Gutachten. Wir rechnen direkt mit ihr ab.</p></details>
       <details><summary>Warum ein Rechtsanwalt und wozu die Vollmacht?</summary><p>Mit einem Rechtsanwalt sind Sie rechtlich auf der sicheren Seite und können gegenüber der Versicherung keine Fehler machen. Er kümmert sich um alles. Dafür braucht er Ihre Vollmacht.</p></details>
       <details><summary>Was muss ich danach noch tun?</summary><p>Erst einmal nichts. Der Rechtsanwalt schreibt die Versicherung an und fordert Ihr Geld ein. Bis zur Auszahlung dauert es etwa 3 bis 4 Wochen.</p></details>
+      <details><summary>Wie lange dauert das Gutachten?</summary><p>In der Regel haben Sie das Ergebnis spätestens 24 Stunden, nachdem Ihre Angaben und Fotos vollständig bei uns sind.</p></details>
       <details><summary>Wozu brauchen Sie meine Unterschrift für das Gutachten?</summary><p>Damit beauftragen Sie uns mit dem Gutachten und erlauben uns, unser Honorar direkt bei der Versicherung des Unfallgegners einzufordern.</p></details>
       <details><summary>Warum fragen Sie nach meiner IBAN?</summary><p>Für die Auszahlung: Auf dieses Konto wird Ihr Geld überwiesen. Die Angabe ist freiwillig.</p></details>
       <details><summary>Was passiert mit meinen Angaben und Fotos?</summary><p>Wir verwenden sie nur für Ihr Gutachten und die Regulierung Ihres Schadens. Nach Abschluss werden sie im Portal gelöscht.</p></details>
@@ -623,6 +626,14 @@
     </header>
     <div class="alert" role="alert" hidden></div>
     <div class="card">
+      <h2>Warum ein Rechtsanwalt wichtig ist</h2>
+      <ul class="gruende">
+        <li>Versicherungen kürzen häufig. Der Rechtsanwalt setzt Ihren vollen Anspruch durch.</li>
+        <li>Bei einem unverschuldeten Unfall zahlt die Versicherung des Unfallgegners auch den Rechtsanwalt.</li>
+        <li>Er übernimmt den gesamten Schriftverkehr. Sie müssen sich um nichts kümmern.</li>
+      </ul>
+    </div>
+    <div class="card">
       <dl class="kv">
         <dt>Rechtsanwalt</dt><dd id="vm-ra"></dd>
         <dt>In Sachen</dt><dd id="vm-sachen"></dd>
@@ -635,6 +646,10 @@
         <div class="pad-foot"><span class="ortdatum"></span><button type="button" class="linkbtn" data-clear="padVollmacht">Löschen und neu unterschreiben</button></div>
         <p class="err"></p>
       </div>
+    </div>
+    <div class="card" id="ohneAnwaltBox">
+      <p class="small">Sie möchten erst im Termin über den Rechtsanwalt sprechen? Dann können Sie die Vollmacht auch später unterschreiben.</p>
+      <button type="button" class="btn ghost" id="ohneAnwalt">Vorerst ohne Rechtsanwalt fortfahren</button>
     </div>
   </section>
 
@@ -871,6 +886,7 @@
     d.sigFragebogen = pads.padFragebogen ? pads.padFragebogen.png() : '';
     d.datumText = dateText(now); d.zeitText = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
     d.vorgang = state.vorgang;
+    d.ohneAnwalt = !!state.ohneAnwalt;
     if (state.de) { Object.keys(state.de).forEach(function (k) { if (k === 'sprache') d.sprache = state.de[k]; else { d[k + 'Original'] = d[k]; d[k] = state.de[k]; } }); }
     return d;
   }
@@ -911,7 +927,7 @@
         need(k[0], d[k[0]], !ph ? 'Bitte fotografieren Sie die ' + k[1] + '.' : ph.status === 'pending' ? 'Das Foto wird noch geprüft. Bitte einen Moment warten.' : ph.reason || 'Bitte fotografieren Sie die ' + k[1] + ' noch einmal.');
       });
     }
-    if (step === 5) need('sigVollmacht', pads.padVollmacht.inkLength() > 70, 'Bitte unterschreiben Sie im weißen Feld.');
+    if (step === 5 && !state.ohneAnwalt) need('sigVollmacht', pads.padVollmacht.inkLength() > 70, 'Bitte unterschreiben Sie im weißen Feld.');
     if (step === 6) {
       need('okDatenschutz', d.okDatenschutz, 'Bitte setzen Sie hier einen Haken.');
       need('okWiderrufErhalten', d.okWiderrufErhalten, 'Bitte setzen Sie hier einen Haken.');
@@ -953,6 +969,7 @@
   function sectionOf(n) { return document.querySelector('.step[data-step="' + n + '"]'); }
   function show(n, quiet) {
     state.step = n;
+    if (window.PORTAL_LIVE && n >= 1) window.PORTAL_LIVE.fortschritt(n <= LAST ? 'Fragebogen, Schritt ' + n + ' von ' + LAST + ' (' + TITLES[n] + ')' : 'Fragebogen abgeschickt');
     document.querySelectorAll('.step').forEach(function (s) { s.hidden = Number(s.dataset.step) !== n; });
     var inFlow = n >= 1 && n <= LAST;
     $('progress').hidden = !inFlow;
@@ -976,7 +993,13 @@
   }
   function next() {
     var n = state.step;
+    if (n === 5) state.ohneAnwalt = false;          // „Vollmacht erteilen“ heißt: mit Rechtsanwalt
     if (n >= 1 && n <= LAST && !showErrors(sectionOf(n), checks(n))) return;
+    if (n === 5 && state.nurVollmacht) {             // Vollmacht wird über den eigenen Link nachgereicht
+      state.signedAt = new Date();
+      window.PORTAL_LIVE.sendeVollmacht(collect(), window.__portal.docs());
+      return;
+    }
     if (n === LAST) {
       state.signedAt = new Date();
       if (window.PORTAL_LIVE) {
@@ -1134,6 +1157,7 @@
       { name: 'Fragebogen Anspruchsteller ' + who + '.pdf', kind: 'fragebogen' },
       { name: 'Vollmacht ' + who + '.pdf', kind: 'vollmacht' }
     ];
+    if (state.ohneAnwalt) list.pop();
     if (state.photos.scheinVorn) list.push({ name: 'Fahrzeugschein vorn.jpg' });
     if (state.photos.scheinHinten) list.push({ name: 'Fahrzeugschein hinten.jpg' });
     var ul = $('files'); ul.textContent = '';
@@ -1204,6 +1228,7 @@
     fillStatic();
     loadDraft(); syncCond();
     pads.padVollmacht = new Pad($('padVollmacht'), function () { unmark($('w-sigVollmacht')); });
+    $('ohneAnwalt').addEventListener('click', function () { state.ohneAnwalt = true; pads.padVollmacht.clear(); unmark($('w-sigVollmacht')); show(6); });
     pads.padFragebogen = new Pad($('padFragebogen'), function () { unmark($('w-sigFragebogen')); });
 
     $('next').addEventListener('click', next);
@@ -1285,10 +1310,16 @@
     docs: function () {
       if (!state.signedAt || !window.jspdf || !window.jspdf.jsPDF) return [];
       var who = safeName(collect().name) || 'Kunde';
-      return [
-        { name: 'Fragebogen Anspruchsteller ' + who + '.pdf', blob: buildPdf('fragebogen').output('blob') },
-        { name: 'Vollmacht ' + who + '.pdf', blob: buildPdf('vollmacht').output('blob') }
-      ];
+      var liste = [];
+      if (!state.nurVollmacht) liste.push({ name: 'Fragebogen Anspruchsteller ' + who + '.pdf', blob: buildPdf('fragebogen').output('blob') });
+      if (!state.ohneAnwalt) liste.push({ name: 'Vollmacht ' + who + '.pdf', blob: buildPdf('vollmacht').output('blob') });
+      return liste;
+    },
+    /* Vollmacht nachreichen: Angaben kommen vom Server, gezeigt wird nur der Vollmacht-Schritt */
+    nurVollmacht: function (fall) {
+      state.nurVollmacht = true; state.ohneAnwalt = false;
+      Object.keys(fall || {}).forEach(function (k) { var e = $(k); if (e && typeof fall[k] === 'string' && 'value' in e) e.value = fall[k]; });
+      $('ohneAnwaltBox').hidden = true; show(5, true); $('back').hidden = true; $('progress').hidden = true;
     }
   };
   init();

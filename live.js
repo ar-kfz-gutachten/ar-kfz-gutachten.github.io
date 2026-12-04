@@ -8,7 +8,7 @@
   var token = '';
   try { token = (new URLSearchParams(location.search).get('f') || '').trim(); } catch (x) {}
   var FN = K.url + '/functions/v1/portal';
-  var fallVomServer = null;
+  var fallVomServer = null, fortschrittTimer = null, letzterSchritt = '';
 
   function ruf(body) {
     body.token = token;
@@ -161,6 +161,17 @@
       dateien.push({ art: 'besichtigung', name: 'Besichtigung.txt', blob: new Blob([bericht], { type: 'text/plain' }) });
       return sende(dateien, function (liste) { return ruf({ aktion: 'fotos', besichtigung: besichtigung, dateien: liste }); }, 'Ihre Fotos werden übertragen');
     },
+    /* Meldet dem Büro, wo der Kunde gerade ist. Fehler dabei sind egal. */
+    fortschritt: function (text) {
+      clearTimeout(fortschrittTimer);
+      fortschrittTimer = setTimeout(function () { if (text !== letzterSchritt) { letzterSchritt = text; ruf({ aktion: 'fortschritt', schritt: text }).catch(function () {}); } }, 600);
+    },
+    sendeVollmacht: function (d, docs) {
+      var dateien = docs.filter(function (x) { return /^Vollmacht/.test(x.name); }).map(function (x) { return { art: 'vollmacht_pdf', name: ascii(x.name), blob: x.blob }; });
+      return sende(dateien, function (liste) { return ruf({ aktion: 'vollmacht', dateien: liste }); }, 'Ihre Vollmacht wird übertragen').then(function () {
+        zeige('Vielen Dank, die Vollmacht ist angekommen', 'Der Rechtsanwalt kümmert sich jetzt um alles Weitere. Sie können diese Seite schließen.', '', null, null);
+      });
+    },
     uebersetze: function (sprache, texte) { return ruf({ aktion: 'uebersetzen', sprache: sprache, texte: texte }).then(function (a) { return a.ok && a.texte ? a.texte : null; }, function () { return null; }); },
     nachDeutsch: function (texte) { return ruf({ aktion: 'uebersetzen', nachDeutsch: true, texte: texte }).then(function (a) { return a.ok && a.texte ? a.texte : null; }, function () { return null; }); },
     widerruf: function () { return ruf({ aktion: 'widerruf' }).then(function (a) { return !!a.ok; }, function () { return false; }); }
@@ -179,6 +190,11 @@
         return;
       }
       if (l.status === 'abgeschlossen' || l.status === 'widerrufen') { zeige('Dieser Vorgang ist abgeschlossen', 'Fragen? Mobil 0173 8522037 oder info@ar-kfz-gutachten.de', '', null, null); return; }
+      if (/^#vollmacht$/.test(location.hash)) {
+        if (!l.fragebogen) { weg(); return; }                       // ohne Fragebogen: normal von vorn
+        if (l.vollmacht) { zeige('Die Vollmacht liegt uns schon vor', 'Vielen Dank. Sie müssen nichts weiter tun.', '', null, null); return; }
+        window.__portal.nurVollmacht(l.fall); weg(); return;
+      }
       if (l.fragebogen && l.fotos) { zeige('Vielen Dank, alles ist angekommen', 'Ihre Unterlagen und Fotos liegen uns vor. Wir melden uns bei Ihnen.', '', null, null); return; }
       if (l.fragebogen) { fallVomServer = l.fall; window.__portal.setMode(true, true); }
       weg();

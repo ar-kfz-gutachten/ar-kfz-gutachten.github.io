@@ -146,6 +146,10 @@
       var s = STATUS[f.status] || [f.status, ''];
       var titel = f.kunde_name || f.notiz || 'Ohne Namen';
       var info = el('p', { cls: 'small muted', text: 'Angelegt ' + datum(f.angelegt_am) + (f.fragebogen_am ? ' · Fragebogen ' + datum(f.fragebogen_am) : '') + (f.fotos_am ? ' · Fotos ' + datum(f.fotos_am) : '') });
+      var vorMin = f.aktiv_am ? Math.max(0, Math.round((Date.now() - new Date(f.aktiv_am).getTime()) / 60000)) : null;
+      var wann = vorMin == null ? '' : vorMin < 1 ? 'gerade eben' : vorMin < 60 ? 'vor ' + vorMin + ' Min.' : vorMin < 1440 ? 'vor ' + Math.round(vorMin / 60) + ' Std.' : 'am ' + datum(f.aktiv_am);
+      var stand = el('p', { cls: 'small', text: !f.geoeffnet_am ? 'Link noch nicht geöffnet' : 'Link geöffnet ' + datum(f.geoeffnet_am) + (f.schritt ? ' · zuletzt: ' + f.schritt : '') + (wann ? ' · aktiv ' + wann : '') });
+      var ohneAnwalt = f.ohne_anwalt === 'true' && !!f.fragebogen_am;
       var meldung = el('p', { cls: 'small', role: 'status' });
       var aktionen = el('div', { cls: 'row' });
       var zu = f.status === 'abgeschlossen' || f.status === 'widerrufen';
@@ -160,9 +164,16 @@
       } } });
       aktionen.appendChild(loesch);
       var karte = el('div', { cls: 'card fall' }, [
-        el('div', { cls: 'kopf' }, [el('strong', { text: titel }), f.kennzeichen ? el('span', { cls: 'plate', text: f.kennzeichen }) : null, el('span', { cls: 'chip ' + s[1], text: s[0] })]),
-        info
+        el('div', { cls: 'kopf' }, [el('strong', { text: titel }), f.kennzeichen ? el('span', { cls: 'plate', text: f.kennzeichen }) : null, el('span', { cls: 'chip ' + s[1], text: s[0] }), ohneAnwalt ? el('span', { cls: 'chip wr', text: 'Ohne Rechtsanwalt, Vollmacht fehlt' }) : null]),
+        info, zu ? null : stand
       ]);
+      if (ohneAnwalt && !zu) {
+        var vl = kundenLink(f) + '#vollmacht', vb, vtext = 'Guten Tag, hier ist das Kfz-Sachverständigenbüro Abdi Rashid. Über diesen Link können Sie die Vollmacht für den Rechtsanwalt unterschreiben, das dauert eine Minute: ' + vl;
+        karte.appendChild(el('div', { cls: 'row' }, [
+          vb = el('button', { type: 'button', text: 'Vollmacht-Link kopieren', on: { click: function () { kopiere(vl, vb); } } }),
+          el('a', { cls: 'btnlink', href: 'https://wa.me/' + waNummer(f.kunde_telefon || f.notiz_handy || '') + '?text=' + encodeURIComponent(vtext), target: '_blank', rel: 'noopener', text: 'Vollmacht-Link per WhatsApp' })
+        ]));
+      }
       if (offen[f.id] && !zu) {
         var k = kundenLink(f), m = k + '#fotos', kb, mb;
         karte.appendChild(el('p', { cls: 'small', text: 'Link für den Kunden (Fragebogen, Unterschrift, Fotos):' }));
@@ -179,7 +190,7 @@
   }
 
   function lade() {
-    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz').order('angelegt_am', { ascending: false }).limit(200)
+    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz, geoeffnet_am, aktiv_am, schritt, ohne_anwalt:daten->>ohneAnwalt').order('angelegt_am', { ascending: false }).limit(200)
       .then(function (r) {
         if (r.error) throw r.error;
         faelle = r.data.map(function (f) { var p = (f.notiz || '').split(' | Handy: '); f.notiz = p[0]; f.notiz_handy = p[1] || ''; return f; });
@@ -253,6 +264,7 @@
   });
 
   var setzeNeu = /type=recovery/.test(location.hash);
+  setInterval(function () { if (!$('buero').hidden && !document.hidden) lade().catch(function () {}); }, 60000);   // Stand jede Minute auffrischen
   function zeige(angemeldet) {
     if (setzeNeu) { $('anmeldung').hidden = true; $('buero').hidden = true; $('abmelden').hidden = true; $('neuesPasswort').hidden = false; return; }
     $('neuesPasswort').hidden = true;
