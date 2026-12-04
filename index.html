@@ -103,6 +103,8 @@
   .fld .opt { font-weight: 400; color: var(--muted); font-size: 16px; }
   .fld .hint { color: var(--muted); font-size: 16px; }
   .fld legend + .hint { margin-top: -2px; }
+  .fld details.info { margin-top: 10px; } .fld details.info summary { cursor: pointer; color: var(--brand); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+  .fld details.info p { margin: 0 0 8px; color: var(--muted); font-size: 16px; }
   input[type="text"], input[type="tel"], input[type="date"], input[type="time"], textarea {
     width: 100%; min-height: 56px; padding: 12px 14px;
     background: var(--field); border: 2px solid var(--line); border-radius: 6px;
@@ -136,6 +138,7 @@
   /* Ja/Nein und Auswahl */
   .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .opts label { position: relative; display: block; cursor: pointer; }
+  .opts.drei label:last-child { grid-column: 1 / -1; }
   .opts input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
   .opts span {
     display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
@@ -460,6 +463,19 @@
     </div>
 
     <div class="card">
+      <fieldset class="fld" id="w-scheckheft">
+        <legend>Ist Ihr Fahrzeug scheckheftgepflegt? <span class="star">*</span></legend>
+        <div class="opts drei">
+          <label><input type="radio" name="scheckheft" value="ja"><span>Ja</span></label>
+          <label><input type="radio" name="scheckheft" value="nein"><span>Nein</span></label>
+          <label><input type="radio" name="scheckheft" value="unbekannt"><span>Weiß ich nicht</span></label>
+        </div>
+        <details class="info"><summary>Was bedeutet das?</summary><p>Scheckheftgepflegt heißt: Alle Inspektionen wurden regelmäßig in einer Markenwerkstatt des Herstellers gemacht und sind im Serviceheft eingetragen, auf Papier oder digital. Warum wir fragen: Dann rechnet die Versicherung in der Regel mit den Preisen der Markenwerkstatt. Sonst kann sie weniger zahlen.</p></details>
+        <p class="err"></p>
+      </fieldset>
+    </div>
+
+    <div class="card">
       <fieldset class="fld" id="w-vollkasko">
         <legend>Haben Sie eine Vollkasko-Versicherung? <span class="star">*</span></legend>
         <div class="opts">
@@ -778,7 +794,7 @@
   var LAST = 6, DONE = 7;
   var TEXT_IDS = ['name', 'telefon', 'iban', 'kennz', 'fahrer', 'standort', 'vorschadenWo', 'sb', 'rsDetails', 'bank', 'vertragsnr',
     'unfallort', 'unfalltag', 'unfallzeit', 'schilderung', 'kennzGegner', 'versGegner', 'schadennr', 'zeugen', 'polizei'];
-  var RADIOS = ['vorschaden', 'vorschadenRepariert', 'vollkasko', 'rechtsschutz', 'bezahlt', 'vorsteuer'];
+  var RADIOS = ['vorschaden', 'vorschadenRepariert', 'scheckheft', 'vollkasko', 'rechtsschutz', 'bezahlt', 'vorsteuer'];
   var state = { step: 0, photos: { scheinVorn: null, scheinHinten: null }, vorgang: '', signedAt: null };
   var pads = {};
 
@@ -908,6 +924,7 @@
         need('vorschadenWo', d.vorschadenWo.length >= 3, 'Bitte schreiben Sie kurz, wo der frühere Schaden war.');
         need('vorschadenRepariert', !!d.vorschadenRepariert, 'Bitte wählen Sie Ja oder Nein.');
       }
+      need('scheckheft', !!d.scheckheft, 'Bitte wählen Sie eine Antwort.');
       need('vollkasko', !!d.vollkasko, 'Bitte wählen Sie Ja oder Nein.');
       need('rechtsschutz', !!d.rechtsschutz, 'Bitte wählen Sie Ja oder Nein.');
       if (d.bezahlt !== 'bar') {
@@ -1214,7 +1231,7 @@
       schilderung: 'Mein Auto stand geparkt auf dem Parkplatz. Der Unfallgegner ist beim Ausparken rückwärts gegen meine hintere rechte Seite gefahren. Er hat seine Schuld vor Ort zugegeben.',
       kennzGegner: 'HEF XY 987', versGegner: 'Muster Versicherung AG', schadennr: '', zeugen: '', polizei: 'Polizeistation Fulda' };
     Object.keys(v).forEach(function (k) { $(k).value = v[k]; });
-    setRadio('vorschaden', 'ja'); setRadio('vorschadenRepariert', 'nein'); setRadio('vollkasko', 'ja'); setRadio('rechtsschutz', 'nein');
+    setRadio('vorschaden', 'ja'); setRadio('vorschadenRepariert', 'nein'); setRadio('scheckheft', 'ja'); setRadio('vollkasko', 'ja'); setRadio('rechtsschutz', 'nein');
     setRadio('bezahlt', 'bar'); setRadio('vorsteuer', 'nein');
     $('scheinSpaeter').checked = true;
     syncCond(); saveDraft();

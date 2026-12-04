@@ -30,6 +30,10 @@
   button:focus-visible, input:focus-visible { outline:3px solid var(--accent-deep); outline-offset:2px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   .err { color:var(--error); font-weight:600; } .okmsg { color:var(--ok); font-weight:600; }
+  .ga { border-top:1px solid var(--line); margin-top:14px; padding-top:4px; } .ga h3 { font-size:17px; margin:12px 0 4px; }
+  .ga .felder { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; } .ga .felder label { font-size:15px; margin:10px 0 4px; } @media (max-width:420px) { .ga .felder { grid-template-columns:1fr; } }
+  .ga textarea { width:100%; font:inherit; font-size:15px; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; margin-top:10px; }
+  .ga .wahl { align-items:center; } .ga .wahl button { min-height:40px; }
   .bes { border-top:1px solid var(--line); margin-top:14px; padding-top:4px; } .bes h3 { font-size:17px; margin:12px 0 4px; }
   .bes .eintrag { background:var(--field); border:1px solid var(--line); border-radius:var(--r); padding:10px 14px; margin:8px 0; } .bes .eintrag p { white-space:pre-wrap; margin:4px 0 6px; }
   .bes textarea { width:100%; font:inherit; line-height:1.45; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--field); color:inherit; resize:vertical; margin-top:8px; }
@@ -113,7 +117,7 @@
   if (!K.url || !K.key) { $('fatal').hidden = false; $('fatal').textContent = 'Die Verbindung zum Speicher ist noch nicht eingerichtet (konfig.js).'; return; }
   var db = window.supabase.createClient(K.url, K.key);
   var BASIS = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
-  var faelle = [], offen = {}, besOffen = {};   // offen: Fall-ID -> Links eingeblendet
+  var faelle = [], offen = {}, besOffen = {}, gaOffen = {};   // offen: Fall-ID -> Links eingeblendet
 
   function el(tag, attrs, kids) {
     var e = document.createElement(tag);
@@ -203,9 +207,94 @@
     } } });
     box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [speichern])); box.appendChild(status);
   }
+  /* ---------- Gutachten fertig: Nachricht an den Kunden (nur Text, das Gutachten selbst schickt das Büro dazu) ---------- */
+  function zahl(t) {      // "4.350,20" oder "4350.2" -> 4350.2
+    var x = String(t == null ? '' : t).replace(/[^\d.,]/g, ''); if (!x) return null;
+    if (x.indexOf(',') > -1) x = x.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+    var n = parseFloat(x); return isNaN(n) ? null : n;
+  }
+  function euro(n) { return Math.round(n).toLocaleString('de-DE') + ' €'; }
+  function mitAnwalt(f) { return !!f.fragebogen_am && f.ohne_anwalt !== 'true'; }
+  function gutachtenBetrag(g) {
+    if (g.art === 'total') { var w = zahl(g.wbw); return w == null ? null : w - (zahl(g.rest) || 0); }
+    var r = zahl(g.rep); return r == null ? null : r + (zahl(g.wm) || 0);
+  }
+  function gutachtenNachricht(f, g, du) {
+    var b = gutachtenBetrag(g); if (b == null) return '';
+    var total = g.art === 'total', wm = zahl(g.wm), rest = zahl(g.rest);
+    var woraus = total ? 'Wiederbeschaffungswert ' + euro(zahl(g.wbw)) + (rest ? ' abzüglich Restwert ' + euro(rest) : '')
+      : 'Reparaturkosten netto' + (wm ? ' ' + euro(zahl(g.rep)) + ' plus Wertminderung ' + euro(wm) : '');
+    var heft = '';
+    if (!total && g.scheckheft === 'nein') heft = du
+      ? 'Wichtig: Dein Fahrzeug ist nicht scheckheftgepflegt, also nicht durchgängig in der Markenwerkstatt gewartet. Deshalb zieht die Versicherung voraussichtlich etwa 20 bis 25 % ab.'
+      : 'Wichtig: Ihr Fahrzeug ist nicht scheckheftgepflegt, also nicht durchgängig in der Markenwerkstatt gewartet. Deshalb zieht die Versicherung voraussichtlich etwa 20 bis 25 % ab.';
+    else if (!total && g.scheckheft !== 'ja') heft = du
+      ? 'Wichtig: Den vollen Betrag gibt es, wenn dein Fahrzeug scheckheftgepflegt ist, also durchgängig in der Markenwerkstatt gewartet wurde. Ist das nicht so, zieht die Versicherung voraussichtlich etwa 20 bis 25 % ab.'
+      : 'Wichtig: Den vollen Betrag gibt es, wenn Ihr Fahrzeug scheckheftgepflegt ist, also durchgängig in der Markenwerkstatt gewartet wurde. Ist das nicht so, zieht die Versicherung voraussichtlich etwa 20 bis 25 % ab.';
+    var anwalt = !mitAnwalt(f) ? '' : (du
+      ? '⚖️ Dein Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. In etwa 4 Wochen kannst du dort anrufen und fragen, wie weit dein Schaden ist: '
+      : '⚖️ Ihr Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. In etwa 4 Wochen können Sie dort anrufen und fragen, wie weit Ihr Schaden ist: ') + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr).';
+    var name = f.kunde_name ? ' ' + f.kunde_name : '';
+    return [du ? 'Hallo' + name + ',' : 'Guten Tag' + name + ',',
+      du ? 'dein Gutachten ist fertig. Du bekommst es zusammen mit dieser Nachricht.' : 'Ihr Gutachten ist fertig. Sie bekommen es zusammen mit dieser Nachricht.',
+      '💶 ' + (du ? 'Nach dem Gutachten bekommst du ungefähr ' : 'Nach dem Gutachten bekommen Sie ungefähr ') + euro(b) + ' ausgezahlt (' + woraus + ').',
+      heft, anwalt,
+      du ? 'Hast du Fragen? Ruf mich gern an oder schreib mir: 0173 8522037' : 'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037',
+      (du ? 'Viele Grüße' : 'Freundliche Grüße') + '\nAbdi Rashid\nA. R.-KFZ-Sachverständiger'].filter(Boolean).join('\n\n');
+  }
+  function gaFuelle(f, box) {
+    var g = {}; Object.keys(f.gutachten || {}).forEach(function (k) { g[k] = f.gutachten[k]; });
+    if (!g.art) g.art = 'rep';
+    if (!g.scheckheft) g.scheckheft = f.scheckheft === 'ja' || f.scheckheft === 'nein' ? f.scheckheft : 'unbekannt';
+    var warte = null, status = el('p', { cls: 'small', role: 'status' });
+    var feld = el('textarea', { rows: '14', 'aria-label': 'Nachricht an den Kunden zum fertigen Gutachten' });
+    function sichern() {      // Zahlen im Fall merken (auch für das andere Gerät), kurz nach der letzten Eingabe
+      clearTimeout(warte);
+      warte = setTimeout(function () { db.from('faelle').update({ gutachten: g }).eq('id', f.id).then(function (u) { if (!u.error) f.gutachten = g; }); }, 900);
+    }
+    function neu() {
+      var t = gutachtenNachricht(f, g, anredeDu(f));
+      feld.value = t; kopierK.disabled = !t; wa.style.pointerEvents = t ? '' : 'none'; wa.style.opacity = t ? '' : '.5';
+      wa.href = waMit(f, t);
+      status.className = 'small muted'; status.textContent = t ? '' : 'Bitte erst die Beträge aus dem Gutachten eintragen.';
+    }
+    function wahl(titel, schluessel, werte) {      // Knopfreihe, genau einer ist gewählt
+      var knoepfe = werte.map(function (w) {
+        var b = el('button', { type: 'button', text: w[1], on: { click: function () { g[schluessel] = w[0]; zeige(); zeigeFelder(); neu(); sichern(); } } });
+        b.wert = w[0]; return b;
+      });
+      function zeige() { knoepfe.forEach(function (b) { b.className = g[schluessel] === b.wert ? 'primary' : ''; b.setAttribute('aria-pressed', g[schluessel] === b.wert ? 'true' : 'false'); }); }
+      zeige();
+      return el('div', { cls: 'row wahl' }, [el('span', { cls: 'small', text: titel })].concat(knoepfe));
+    }
+    function eingabe(titel, schluessel) {
+      var i = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'z. B. 4.350' }); i.value = g[schluessel] == null ? '' : g[schluessel];
+      i.addEventListener('input', function () { g[schluessel] = i.value.trim(); neu(); sichern(); });
+      return el('div', {}, [el('label', { text: titel }), i]);
+    }
+    var fRep = el('div', { cls: 'felder' }, [eingabe('Reparaturkosten netto (€)', 'rep'), eingabe('Wertminderung (€), falls vorhanden', 'wm')]);
+    var fTot = el('div', { cls: 'felder' }, [eingabe('Wiederbeschaffungswert (€)', 'wbw'), eingabe('Restwert (€)', 'rest')]);
+    var heft = wahl('Scheckheftgepflegt:', 'scheckheft', [['ja', 'Ja'], ['nein', 'Nein'], ['unbekannt', 'Unbekannt']]);
+    var heftInfo = el('p', { cls: 'small muted', text: 'Angabe des Kunden im Fragebogen: ' + (f.scheckheft === 'ja' ? 'Ja' : f.scheckheft === 'nein' ? 'Nein' : f.scheckheft === 'unbekannt' ? 'Weiß ich nicht' : 'keine') + '. Bei „Ja“ entfällt der Hinweis auf den Abzug.' });
+    function zeigeFelder() { var t = g.art === 'total'; fRep.hidden = t; fTot.hidden = !t; heft.hidden = t; heftInfo.hidden = t; }
+    var kopierK = el('button', { type: 'button', cls: 'primary', text: 'Nachricht kopieren', on: { click: function () {
+      kopiereNachricht(feld, function (ok) { status.className = ok ? 'small okmsg' : 'small err'; status.textContent = ok ? 'Die ganze Nachricht ist kopiert.' : 'Das Kopieren hat nicht geklappt. Bitte den Text antippen, „Alles auswählen“ und „Kopieren“.'; });
+    } } });
+    var wa = el('a', { cls: 'btnlink', href: '#', target: '_blank', rel: 'noopener', text: 'Per WhatsApp öffnen' });
+    feld.addEventListener('input', function () { wa.href = waMit(f, feld.value); });
+    box.textContent = '';
+    box.appendChild(el('h3', { text: 'Gutachten fertig: Nachricht an den Kunden' }));
+    box.appendChild(el('p', { cls: 'small muted', text: 'Trag die Beträge aus dem Gutachten ein. Die Nachricht entsteht daraus von selbst, das Gutachten schickst du dazu.' }));
+    box.appendChild(wahl('Schaden:', 'art', [['rep', 'Reparaturschaden'], ['total', 'Totalschaden']]));
+    box.appendChild(fRep); box.appendChild(fTot); box.appendChild(heft); box.appendChild(heftInfo);
+    box.appendChild(anredeSchalter(f, function () { neu(); }));
+    box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [kopierK, wa])); box.appendChild(status);
+    zeigeFelder(); neu();
+  }
+
   function beschaeftigt() {      // dann wird die Liste nicht von selbst neu aufgebaut (sonst wären offene Felder und Knöpfe weg)
     var a = document.activeElement;
-    return !!document.querySelector('#liste .versand') || Object.keys(besOffen).some(function (k) { return besOffen[k]; }) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
+    return !!document.querySelector('#liste .versand') || Object.keys(besOffen).some(function (k) { return besOffen[k]; }) || Object.keys(gaOffen).some(function (k) { return gaOffen[k]; }) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
   }
 
   function zeichne() {
@@ -233,6 +322,12 @@
       } } });
       aktionen.appendChild(besKnopf);
       if (besOffen[f.id]) besFuelle(f, besBox, besKnopf);
+      var gaBox = el('div', { cls: 'ga' }); gaBox.hidden = !gaOffen[f.id];
+      if (f.fragebogen_am || f.fotos_am) aktionen.appendChild(el('button', { type: 'button', text: 'Gutachten fertig', on: { click: function () {
+        gaOffen[f.id] = !gaOffen[f.id]; gaBox.hidden = !gaOffen[f.id];
+        if (gaOffen[f.id]) gaFuelle(f, gaBox);
+      } } }));
+      if (gaOffen[f.id]) gaFuelle(f, gaBox);
       var loesch = el('button', { type: 'button', cls: 'danger', text: 'Löschen', on: { click: function () {
         if (loesch.dataset.sicher) { loeschen(f, loesch, meldung); return; }
         loesch.dataset.sicher = '1'; loesch.textContent = 'Wirklich endgültig löschen?';
@@ -264,13 +359,13 @@
         ]));
         karte.appendChild(vorschau);
       }
-      karte.appendChild(aktionen); karte.appendChild(meldung); karte.appendChild(besBox);
+      karte.appendChild(aktionen); karte.appendChild(meldung); karte.appendChild(besBox); karte.appendChild(gaBox);
       box.appendChild(karte);
     });
   }
 
   function lade() {
-    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz, geoeffnet_am, aktiv_am, schritt, besonderheiten, ohne_anwalt:daten->>ohneAnwalt').order('angelegt_am', { ascending: false }).limit(200)
+    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz, geoeffnet_am, aktiv_am, schritt, besonderheiten, gutachten, scheckheft:daten->>scheckheft, ohne_anwalt:daten->>ohneAnwalt').order('angelegt_am', { ascending: false }).limit(200)
       .then(function (r) {
         if (r.error) throw r.error;
         faelle = r.data.map(function (f) { var p = (f.notiz || '').split(' | Handy: '); f.notiz = p[0]; f.notiz_handy = p[1] || ''; return f; });

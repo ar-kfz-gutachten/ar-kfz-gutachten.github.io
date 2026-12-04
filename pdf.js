@@ -178,7 +178,8 @@
     field(doc, ML + half + 5, y, half, 'Kennzeichen Ihres Fahrzeugs *', d.kennz);
     y = y2 + 6.5;
 
-    choiceRow(doc, y, 'vorsteuerabzugsberechtigt:', JA_NEIN, d.vorsteuer);
+    var xv = choiceRow(doc, y, 'vorsteuerabzugsberechtigt:', JA_NEIN, d.vorsteuer);
+    if (d.scheckheft) { setFont(doc, 'normal', 10, INK); doc.text('Scheckheftgepflegt: ' + (d.scheckheft === 'ja' ? 'ja' : d.scheckheft === 'nein' ? 'nein' : 'nicht bekannt'), xv + 2, y); }
     y += 6.5;
     var x = choiceRow(doc, y, 'Vollkasko-Versicherung: *', JA_NEIN, d.vollkasko);
     if (d.vollkasko === 'ja') {
