@@ -146,6 +146,9 @@
       : 'Guten Tag, hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Über diesen Link können Sie die Vollmacht für den Rechtsanwalt unterschreiben, das dauert eine Minute:') + '\n' + kundenLink(f) + '#vollmacht';
   }
   function waMit(f, text) { return 'https://wa.me/' + waNummer(f.notiz_handy || f.kunde_telefon || '') + '?text=' + encodeURIComponent(text); }
+  function mitarbeiterText(f) {
+    return 'Hallo, danke für deine Hilfe! Bitte mach die Fotos' + (f.kennzeichen ? ' vom ' + f.kennzeichen : '') + ' und lade sie über diesen Link hoch. Am schnellsten: alle Fotos machen, Handy quer, möglichst bei Tageslicht, dann alle auf einmal hochladen. Die Liste, welche Fotos ich brauche, steht auf der Seite.\n' + kundenLink(f) + '#fotos';
+  }
   function waLink(f) { return waMit(f, einladung(f, anredeDu(f))); }
   var STATUS = { offen: ['Wartet auf Kunde', ''], fragebogen: ['Fragebogen da, Fotos fehlen', 'teil'], vollstaendig: ['Vollständig', 'voll'], abgeschlossen: ['Abgeschlossen', 'zu'], widerrufen: ['Widerrufen', 'wr'] };
 
@@ -391,7 +394,8 @@
           wa,
           tb = el('button', { type: 'button', text: 'Nachricht mit Link kopieren', on: { click: function () { kopiere(einladung(f, anredeDu(f)), tb); } } }),
           kb = el('button', { type: 'button', text: 'Kunden-Link kopieren', on: { click: function () { kopiere(k, kb); } } }),
-          mb = el('button', { type: 'button', text: 'Foto-Link für Mitarbeiter kopieren', on: { click: function () { kopiere(m, mb); } } })
+          mb = el('button', { type: 'button', text: 'Foto-Link für Mitarbeiter kopieren', on: { click: function () { kopiere(mitarbeiterText(f), mb); } } }),
+          el('a', { cls: 'btnlink', href: 'https://wa.me/?text=' + encodeURIComponent(mitarbeiterText(f)), target: '_blank', rel: 'noopener', text: 'Foto-Link per WhatsApp an Mitarbeiter' })
         ]));
         karte.appendChild(vorschau);
       }
