@@ -35,7 +35,7 @@
      zwischengespeicherte Seite zusammen mit diesem neueren Skript, sieht die Ansicht trotzdem richtig aus. */
   (function () {
     var st = document.createElement('style');
-    st.textContent = ".assign-img { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 6px; border: 1px solid var(--line); background: #111; display: block; }\n.assign-list { display: grid; gap: 10px; }\n.assign-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.assign-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }\n.rev.sel { position: relative; }\n.rev.sel img { outline: 4px solid var(--brand); outline-offset: -4px; }\n.rev.sel::before { content: \"✓\"; position: absolute; top: 6px; inset-inline-end: 6px; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; }\n.btn.opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%; margin: 0; }\n.btn.opt small { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }\n.btn.opt.cur { border-color: var(--ok); }\n.btn.opt:disabled { opacity: .5; }\n.rev .pill { align-self: flex-start; max-width: 100%; white-space: normal; }";
+    st.textContent = '.mini-liste li .mini { display: flex; gap: 4px; margin-top: 6px; } .mini-liste li .mini img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); display: block; }\n' + ".assign-img { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 6px; border: 1px solid var(--line); background: #111; display: block; }\n.assign-list { display: grid; gap: 10px; }\n.assign-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }\n.assign-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }\n.rev.sel { position: relative; }\n.rev.sel img { outline: 4px solid var(--brand); outline-offset: -4px; }\n.rev.sel::before { content: \"✓\"; position: absolute; top: 6px; inset-inline-end: 6px; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; }\n.btn.opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%; margin: 0; }\n.btn.opt small { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }\n.btn.opt.cur { border-color: var(--ok); }\n.btn.opt:disabled { opacity: .5; }\n.rev .pill { align-self: flex-start; max-width: 100%; white-space: normal; }";
     document.head.appendChild(st);
   })();
 
@@ -548,19 +548,20 @@
     if (sampler) {
       var many = h('input', { type: 'file', accept: 'image/*', multiple: '', id: 'team-many', cls: 'vh' });
       many.addEventListener('change', function () { st.photos = {}; st.noPersons = false; st.start = new Date(); bulk(many.files); });
+      // Mit kleinen Beispielbildern (beispiele/mini, je etwa 5 KB), damit der Kunde sieht, wie es aussehen soll
       var liste = [
-        ['4 Fotos vom ganzen Auto', 'je eins schräg von jeder Ecke: vorn links, vorn rechts, hinten rechts, hinten links'],
-        ['1 bis 2 Fotos vom Schaden', 'aus etwa 2 Metern, damit man sieht, wo er am Auto ist'],
-        ['2 bis 4 Nahaufnahmen vom Schaden', 'aus etwa 50 Zentimetern'],
-        ['Frühere Schäden', 'falls vorhanden, je ein Foto'],
-        ['1 Foto vom Innenraum', 'durch die Fahrertür'],
-        ['1 Foto vom Tacho', 'mit dem Kilometerstand, Zündung an'],
-        ['Fahrzeugschein', 'Vorderseite und Rückseite']
+        ['4 Fotos vom ganzen Auto', 'je eins schräg von jeder Ecke: vorn links, vorn rechts, hinten rechts, hinten links', ['vl', 'vr', 'hr', 'hl']],
+        ['1 bis 2 Fotos vom Schaden', 'aus etwa 2 Metern, damit man sieht, wo er am Auto ist', ['ueb']],
+        ['2 bis 4 Nahaufnahmen vom Schaden', 'aus etwa 50 Zentimetern', ['det']],
+        ['Frühere Schäden', 'falls vorhanden, je ein Foto', ['vor']],
+        ['1 Foto vom Innenraum', 'durch die Fahrertür', ['inn']],
+        ['1 Foto vom Tacho', 'mit dem Kilometerstand, Zündung an', ['lau']],
+        ['Fahrzeugschein', 'Vorderseite und Rückseite', ['schein']]
       ];
       root.appendChild(h('div', { cls: 'card schnell' }, [
         h('h2', { text: 'Schneller: erst alle Fotos machen, dann alle auf einmal hochladen' }),
         h('p', { text: 'Handy quer halten. Machen Sie diese Fotos mit der normalen Kamera-App:' }),
-        h('ul', { cls: 'steps-list' }, liste.map(function (z) { return h('li', {}, [h('strong', { text: z[0] }), document.createTextNode(', ' + z[1])]); })),
+        h('ul', { cls: 'steps-list mini-liste' }, liste.map(function (z) { return h('li', {}, [h('strong', { text: z[0] }), document.createTextNode(', ' + z[1]), h('span', { cls: 'mini' }, z[2].map(function (b) { return h('img', { src: 'beispiele/mini/' + b + '.jpg', alt: '', loading: 'lazy', width: '80', height: '60' }); }))]); })),
         h('p', { text: 'Danach hier alle auf einmal auswählen. Wir sortieren sie selbst ein und sagen Ihnen, falls noch eins fehlt.' }),
         many, h('label', { for: 'team-many', cls: 'btn shoot', text: 'Alle Fotos auf einmal hochladen' })
       ]));
