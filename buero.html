@@ -145,7 +145,7 @@
     return (du ? 'Hallo, hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Über diesen Link kannst du die Vollmacht für den Rechtsanwalt unterschreiben, das dauert eine Minute:'
       : 'Guten Tag, hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Über diesen Link können Sie die Vollmacht für den Rechtsanwalt unterschreiben, das dauert eine Minute:') + '\n' + kundenLink(f) + '#vollmacht';
   }
-  function waMit(f, text) { return 'https://wa.me/' + waNummer(f.kunde_telefon || f.notiz_handy || '') + '?text=' + encodeURIComponent(text); }
+  function waMit(f, text) { return 'https://wa.me/' + waNummer(f.notiz_handy || f.kunde_telefon || '') + '?text=' + encodeURIComponent(text); }
   function waLink(f) { return waMit(f, einladung(f, anredeDu(f))); }
   var STATUS = { offen: ['Wartet auf Kunde', ''], fragebogen: ['Fragebogen da, Fotos fehlen', 'teil'], vollstaendig: ['Vollständig', 'voll'], abgeschlossen: ['Abgeschlossen', 'zu'], widerrufen: ['Widerrufen', 'wr'] };
 
@@ -681,7 +681,7 @@
             // Browser ohne Teilen-Funktion: Nachricht fertig öffnen, die Datei wird dazu heruntergeladen und muss nur noch hineingezogen werden
             reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
               laden(bl[1], kName);
-              window.open('https://wa.me/' + waNummer(f.kunde_telefon || f.notiz_handy || '') + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
+              window.open('https://wa.me/' + waNummer(f.notiz_handy || f.kunde_telefon || '') + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
               meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der fertigen Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in den Chat ziehen.';
             } } }));
             reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
