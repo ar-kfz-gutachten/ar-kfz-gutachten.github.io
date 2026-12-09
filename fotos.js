@@ -769,6 +769,7 @@
   function render() {
     root.textContent = '';
     root.className = 'stack' + (st.screen === 'shot' ? ' shot' : '');
+    var vt = document.getElementById('view-team'); if (vt) vt.classList.toggle('hero', st.screen === 'brief');
     ({ brief: viewBrief, shot: viewShot, review: viewReview, done: viewDone, bulk: viewBulk, assign: viewAssign })[st.screen]();
     var prog = document.getElementById('team-progress'), inShot = st.screen === 'shot';
     prog.hidden = !inShot;

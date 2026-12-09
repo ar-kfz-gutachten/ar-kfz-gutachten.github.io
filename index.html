@@ -338,6 +338,43 @@
     .step { animation: in .18s ease-out; }
     @keyframes in { from { transform: translateY(6px); } to { transform: none; } }
   }
+
+  /* ===== Stil 5a (Dez. 2026): Schwarz-Weiß, Fahrzeugfoto auf den Startseiten, sparsame grüne Akzente ===== */
+  :root { --bg:#fafafa; --surface:#fff; --field:#f6f6f4; --ink:#0d0d0d; --muted:#666; --line:#e8e8e8; --brand:#0d0d0d; --brand-deep:#000;
+    --accent:#1f7a55; --accent-deep:#1f7a55; --cream:#fff; --gruen:#1f7a55; --gruen-hell:#f2f8f4;
+    --display:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --r:10px; }
+  h1, h2 { font-family:var(--display); font-weight:700; letter-spacing:-.02em; }
+  .step > header h1, .stack > header h1 { letter-spacing:-.025em; }
+  .card > h2 { font-size:19px; font-weight:650; }
+  .top { background:#0d0d0d; }
+  .brand span, .progress p { color:#cfe9dc; }
+  .dots i.on { background:var(--gruen); } .dots i.now { background:#fff; }
+  .card { border:1px solid #ececec; box-shadow:none; }
+  .note { background:var(--gruen-hell); border-left:3px solid var(--gruen); }
+  .btn { border-radius:10px; }
+  .btn.primary, .bar .btn:not(.ghost) { background:#0d0d0d; border-color:#0d0d0d; color:#fff; }
+  .btn.ghost { background:#fff; color:#0d0d0d; border-color:#0d0d0d; }
+  .opts input:checked + span { background:var(--gruen); border-color:var(--gruen); color:#fff; }
+  .opts input:focus-visible + span, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:2px solid var(--gruen); outline-offset:2px; }
+  .faq summary:focus-visible { outline-color:var(--gruen); }
+  .steps-list { list-style:none; padding-left:0; counter-reset:n; gap:0; }
+  .steps-list > li { position:relative; padding:14px 0 14px 44px; counter-increment:n; border-top:1px solid var(--line); }
+  .steps-list > li:first-child { border-top:0; padding-top:4px; }
+  .steps-list > li::before { content:counter(n, decimal-leading-zero); position:absolute; left:0; top:15px; font-size:13px; font-weight:600; letter-spacing:.06em; color:var(--gruen); font-variant-numeric:tabular-nums; }
+  .steps-list > li:first-child::before { top:5px; }
+  .card.schnell { border-top:3px solid var(--gruen); }
+  .card.schnell label.btn { background:var(--gruen); border-color:var(--gruen); color:#fff; }
+  /* Startseiten: großes Fahrzeugfoto mit der Überschrift darauf */
+  .view.hero .top { background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.78)), url('beispiele/vl.jpg') center 60%/cover; padding-bottom:170px; }
+  .view.hero main { margin-top:-150px; position:relative; }
+  main header h1.x-unused, .view.hero main header h1 { color:#fff; text-shadow:0 1px 12px rgba(0,0,0,.45); }
+  .view.hero main header p { color:#eee; }
+  @media (max-height: 500px) {
+    .view.hero .top { background:#0d0d0d !important; padding-bottom:9px !important; }
+    .view.hero main { margin-top:0 !important; }
+    main header h1.x-unused, .view.hero main header h1 { color:var(--ink) !important; text-shadow:none; }
+    .view.hero main header p { color:var(--muted) !important; }
+  }
 </style>
 </head>
 <body>
@@ -988,6 +1025,7 @@
     state.step = n;
     if (window.PORTAL_LIVE && n >= 1) window.PORTAL_LIVE.fortschritt(n <= LAST ? 'Fragebogen, Schritt ' + n + ' von ' + LAST + ' (' + TITLES[n] + ')' : 'Fragebogen abgeschickt');
     document.querySelectorAll('.step').forEach(function (s) { s.hidden = Number(s.dataset.step) !== n; });
+    var vk = document.getElementById('view-kunde'); if (vk) vk.classList.toggle('hero', n === 0);
     var inFlow = n >= 1 && n <= LAST;
     $('progress').hidden = !inFlow;
     if (inFlow) {
