@@ -294,9 +294,42 @@
     zeigeFelder(); neu();
   }
 
+  /* ---------- Neue Fotos anfordern (z. B. zu dunkel). Alte Fotos bleiben in einem Unterordner, werden aber nicht mehr verwendet. ---------- */
+  function neueFotosText(f, du) {
+    return (du ? 'Hallo' + (f.kunde_name ? ' ' + f.kunde_name : '') + ', vielen Dank für deine Fotos. Leider sind sie zu dunkel, so kann ich den Schaden nicht beurteilen. Bitte mach die Fotos noch einmal bei Tageslicht, ohne Blitz. Über diesen Link geht es direkt zu den Fotos, deine anderen Angaben bleiben gespeichert:'
+      : 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ', vielen Dank für Ihre Fotos. Leider sind sie zu dunkel, so kann ich den Schaden nicht beurteilen. Bitte machen Sie die Fotos noch einmal bei Tageslicht, ohne Blitz. Über diesen Link geht es direkt zu den Fotos, Ihre anderen Angaben bleiben gespeichert:') + '\n' + kundenLink(f);
+  }
+  function neueFotos(f, knopf, meldung) {
+    if (!knopf.dataset.sicher) {
+      knopf.dataset.sicher = '1'; knopf.textContent = 'Wirklich neue Fotos anfordern?';
+      meldung.className = 'small'; meldung.textContent = 'Die bisherigen Fotos werden nicht gelöscht, sondern beiseitegelegt. Danach öffnet der Kunden-Link wieder die Foto-Strecke.';
+      setTimeout(function () { if (knopf.dataset.sicher) { delete knopf.dataset.sicher; knopf.textContent = 'Neue Fotos anfordern'; } }, 8000);
+      return;
+    }
+    delete knopf.dataset.sicher; knopf.disabled = true; meldung.className = 'small'; meldung.textContent = 'Wird vorbereitet …';
+    db.auth.getSession().then(function (se) {
+      return fetch(K.url + '/functions/v1/portal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + se.data.session.access_token }, body: JSON.stringify({ aktion: 'fotosNeu', fall_id: f.id }) }).then(function (r) { return r.json(); });
+    }).then(function (j) {
+      if (!j || !j.ok) throw new Error(j && j.fehler ? j.fehler : 'Server nicht erreichbar');
+      f.fotos_am = null; f.status = f.fragebogen_am ? 'fragebogen' : 'offen';
+      var alt = meldung.parentNode.querySelector('.neufotos'); if (alt) alt.remove();
+      var vorschau = el('p', { cls: 'small muted vorschau', text: neueFotosText(f, anredeDu(f)) });
+      var wa = el('a', { cls: 'btnlink', href: waMit(f, neueFotosText(f, anredeDu(f))), target: '_blank', rel: 'noopener', text: 'Per WhatsApp senden' }), tb;
+      var box = el('div', { cls: 'neufotos' }, [
+        anredeSchalter(f, function (d) { vorschau.textContent = neueFotosText(f, d); wa.href = waMit(f, neueFotosText(f, d)); }),
+        el('div', { cls: 'row' }, [wa, tb = el('button', { type: 'button', text: 'Nachricht mit Link kopieren', on: { click: function () { kopiere(neueFotosText(f, anredeDu(f)), tb); } } })]),
+        vorschau,
+        el('button', { type: 'button', cls: 'linkbtn', text: 'Schließen', on: { click: function () { box.remove(); lade(); } } })
+      ]);
+      meldung.className = 'small okmsg'; meldung.textContent = 'Erledigt' + (j.verschoben ? ': ' + j.verschoben + ' alte Dateien beiseitegelegt' : '') + '. Schick dem Kunden jetzt den Link.';
+      meldung.parentNode.insertBefore(box, meldung.nextSibling);
+    }).catch(function (e) { meldung.className = 'small err'; meldung.textContent = 'Das hat nicht geklappt. ' + (e && e.message ? e.message : ''); })
+      .then(function () { knopf.disabled = false; knopf.textContent = 'Neue Fotos anfordern'; });
+  }
+
   function beschaeftigt() {      // dann wird die Liste nicht von selbst neu aufgebaut (sonst wären offene Felder und Knöpfe weg)
     var a = document.activeElement;
-    return !!document.querySelector('#liste .versand') || Object.keys(besOffen).some(function (k) { return besOffen[k]; }) || Object.keys(gaOffen).some(function (k) { return gaOffen[k]; }) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
+    return !!document.querySelector('#liste .versand, #liste .neufotos') || Object.keys(besOffen).some(function (k) { return besOffen[k]; }) || Object.keys(gaOffen).some(function (k) { return gaOffen[k]; }) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
   }
 
   function zeichne() {
@@ -316,6 +349,7 @@
       if (!zu) aktionen.appendChild(el('button', { type: 'button', text: offen[f.id] ? 'Links ausblenden' : 'Links zeigen', on: { click: function () { offen[f.id] = !offen[f.id]; zeichne(); } } }));
       if (!zu && !f.fotos_am) aktionen.appendChild(el('a', { cls: 'btnlink', href: kundenLink(f) + '#fotos', target: '_blank', rel: 'noopener', text: 'Fotos selbst hochladen' }));
       if (f.fragebogen_am || f.fotos_am) aktionen.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket laden (ZIP)', on: { click: function () { paket(f, this, meldung); } } }));
+      if (f.fotos_am && !zu) aktionen.appendChild(el('button', { type: 'button', text: 'Neue Fotos anfordern', on: { click: function () { neueFotos(f, this, meldung); } } }));
       if (!zu && (f.fragebogen_am || f.fotos_am)) aktionen.appendChild(el('button', { type: 'button', text: 'Abschließen', on: { click: function () { abschliessen(f, meldung); } } }));
       var besBox = el('div', { cls: 'bes' }); besBox.hidden = !besOffen[f.id];
       var besKnopf = el('button', { type: 'button', text: besKnopfText(f), on: { click: function () {
@@ -554,6 +588,7 @@
     } catch (e) { vonSelbstKopiert = Promise.resolve(false); textDa = textFehlt = null; }
     db.from('dateien').select('art, name, pfad').eq('fall_id', f.id).order('name').then(function (r) {
       if (r.error) throw r.error;
+      r.data = r.data.filter(function (d) { return !/_alt$/.test(d.art); });
       if (!r.data.length) throw new Error('Zu diesem Fall liegen noch keine Dateien vor.');
       // zip: Paket fürs Büro. zipK: Paket für den Kunden (ohne die internen Besichtigungsnotizen)
       var zip = new window.JSZip(), dir = zip.folder(ordnerName(f)), n = 0, arten = {};

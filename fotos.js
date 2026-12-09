@@ -237,6 +237,20 @@
     if (!best) return { from: st.start, to: st.end || new Date(), taken: false };
     return { from: new Date(Math.min.apply(null, byDay[best])), to: new Date(Math.max.apply(null, byDay[best])), taken: true };
   }
+  /* Helligkeit 0 bis 255 (Mittelwert über ein kleines Abbild). Nur bei echter Dunkelheit (Nacht) ein Hinweis; Dämmerung, Nebel und trübes Wetter gehen durch.
+     Nie eine Sperre: Der Kunde kann ein dunkles Foto immer trotzdem verwenden. */
+  var DUNKEL = 40, INNEN = ['inn', 'lau', 'fsv', 'fsr'];
+  function helligkeit(c) {
+    try {
+      var k = document.createElement('canvas'); k.width = 32; k.height = 32;
+      var x = k.getContext('2d'); x.drawImage(c, 0, 0, 32, 32);
+      var d = x.getImageData(0, 0, 32, 32).data, sum = 0;
+      for (var i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      return Math.round(sum / (d.length / 4));
+    } catch (e) { return 255; }
+  }
+  function zuDunkel(id, p) { return INNEN.indexOf(id) < 0 && typeof p.hell === 'number' && p.hell < DUNKEL; }
+  var DUNKEL_TEXT = 'Das Foto ist sehr dunkel. Bei Tageslicht erkennen wir den Schaden besser. Wenn es gerade nicht heller geht, können Sie es trotzdem verwenden.';
   function shrink(file, done, fail) { shotTime(file, function (taken) { shrinkAt(file, taken, done, fail); }); }
   function shrinkAt(file, taken, done, fail) {
     var url = URL.createObjectURL(file), img = new Image();
@@ -245,7 +259,8 @@
       var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      c.toBlob(function (blob) { if (blob) done({ blob: blob, url: URL.createObjectURL(blob), at: taken || new Date(), taken: !!taken, check: 'none' }); else fail(); }, 'image/jpeg', 0.85);
+      var hell = helligkeit(c);
+      c.toBlob(function (blob) { if (blob) done({ blob: blob, url: URL.createObjectURL(blob), at: taken || new Date(), taken: !!taken, check: 'none', hell: hell }); else fail(); }, 'image/jpeg', 0.85);
     };
     img.onerror = function () { URL.revokeObjectURL(url); fail(); };
     img.src = url;
@@ -395,6 +410,7 @@
           r = r && typeof r === 'object' ? r : {};
           var why = r.personen === true ? 'Person im Bild' : r.scharf === false ? 'unscharf oder zu dunkel' : '';
           var id = why ? '' : slotFor(r);
+          if (id && zuDunkel(id, p)) p.dunkel = true;
           if (!id) { st.aside.push({ photo: p, why: why || 'nicht erkannt' }); end(); return; }
           var s = shotById(id), v = s.extra ? {} : judge(s, r);
           p.check = 'ok'; if (v.km) p.km = v.km; if (v.tire) p.tire = v.tire;
@@ -476,6 +492,7 @@
       var f = queue.shift();
       if (!f) return;
       shrink(f, function (p) {
+        if (zuDunkel(s.id, p)) { st.busy = null; st.issue = { photo: p, text: DUNKEL_TEXT, rest: queue }; render(); return; }
         st.busy = { photo: p }; st.err = ''; render();
         check(s, p, function (v) {
           if (SHOTS[st.idx] !== s || st.screen !== 'shot') { URL.revokeObjectURL(p.url); return; }
@@ -522,7 +539,7 @@
       h('ol', { cls: 'steps-list' }, [
         h('li', {}, [h('strong', { text: 'Keine Personen im Bild.' }), document.createTextNode(' Ihre eigene Spiegelung im Lack ist kein Problem.')]),
         h('li', {}, [h('strong', { text: 'Handy quer halten.' }), document.createTextNode(' So passt das ganze Auto ins Bild.')]),
-        h('li', {}, [h('strong', { text: 'Bei Tageslicht und ohne Blitz,' }), document.createTextNode(' wenn es geht.')])
+        h('li', {}, [h('strong', { text: 'Möglichst bei Tageslicht, ohne Blitz.' }), document.createTextNode(' Im Dunkeln ist der Schaden schlecht zu erkennen.')])
       ])
     ]));
     root.appendChild(h('p', { cls: 'note', text: sampler
@@ -531,13 +548,24 @@
     if (sampler) {
       var many = h('input', { type: 'file', accept: 'image/*', multiple: '', id: 'team-many', cls: 'vh' });
       many.addEventListener('change', function () { st.photos = {}; st.noPersons = false; st.start = new Date(); bulk(many.files); });
-      root.appendChild(h('div', { cls: 'card' }, [
-        h('h2', { text: 'Fotos schon gemacht?' }),
-        h('p', { text: 'Wählen Sie alle Fotos auf einmal aus. Sie werden geprüft und automatisch einsortiert. Was fehlt, nehmen Sie danach noch auf.' }),
-        many, h('label', { for: 'team-many', cls: 'btn ghost shoot', text: 'Mehrere Fotos auf einmal hochladen' })
+      var liste = [
+        ['4 Fotos vom ganzen Auto', 'je eins schräg von jeder Ecke: vorn links, vorn rechts, hinten rechts, hinten links'],
+        ['1 bis 2 Fotos vom Schaden', 'aus etwa 2 Metern, damit man sieht, wo er am Auto ist'],
+        ['2 bis 4 Nahaufnahmen vom Schaden', 'aus etwa 50 Zentimetern'],
+        ['Frühere Schäden', 'falls vorhanden, je ein Foto'],
+        ['1 Foto vom Innenraum', 'durch die Fahrertür'],
+        ['1 Foto vom Tacho', 'mit dem Kilometerstand, Zündung an'],
+        ['Fahrzeugschein', 'Vorderseite und Rückseite']
+      ];
+      root.appendChild(h('div', { cls: 'card schnell' }, [
+        h('h2', { text: 'Schneller: erst alle Fotos machen, dann alle auf einmal hochladen' }),
+        h('p', { text: 'Handy quer halten. Machen Sie diese Fotos mit der normalen Kamera-App:' }),
+        h('ul', { cls: 'steps-list' }, liste.map(function (z) { return h('li', {}, [h('strong', { text: z[0] }), document.createTextNode(', ' + z[1])]); })),
+        h('p', { text: 'Danach hier alle auf einmal auswählen. Wir sortieren sie selbst ein und sagen Ihnen, falls noch eins fehlt.' }),
+        many, h('label', { for: 'team-many', cls: 'btn shoot', text: 'Alle Fotos auf einmal hochladen' })
       ]));
     }
-    setBar(null, 'Los geht’s', function () { st.start = new Date(); st.end = null; st.photos = {}; st.noPersons = false; st.ret = false; st.aside = []; go('shot', 0); });
+    setBar(null, 'Lieber Schritt für Schritt', function () { st.start = new Date(); st.end = null; st.photos = {}; st.noPersons = false; st.ret = false; st.aside = []; go('shot', 0); });
   }
 
   function viewShot() {
@@ -655,7 +683,7 @@
     files.forEach(function (f) {
       var t = h('button', { type: 'button', cls: 'rev', on: { click: function () { tap(t, { from: f.shot.id, photo: f.photo }); } } }, [
         h('img', { src: f.photo.url, alt: '' }), h('code', { text: f.name }),
-        h('span', { cls: 'pill' + (f.photo.check === 'ok' ? ' good' : ''), text: f.photo.check === 'ok' ? 'geprüft' : f.photo.hand ? 'von Hand zugeordnet' : f.photo.check === 'forced' ? 'von Hand bestätigt' : 'nicht geprüft' })
+        h('span', { cls: 'pill' + (f.photo.check === 'ok' ? ' good' : ''), text: f.photo.dunkel ? 'sehr dunkel' : f.photo.check === 'ok' ? 'geprüft' : f.photo.hand ? 'von Hand zugeordnet' : f.photo.check === 'forced' ? 'von Hand bestätigt' : 'nicht geprüft' })
       ]);
       grid.appendChild(t);
     });
@@ -792,6 +820,6 @@
     }
     render();
   }
-  window.__team = { init: init, render: render, demo: demo, judge: judge, seenView: seenView, slotFor: slotFor, moveTo: moveTo, shotTime: shotTime, period: period, bulk: bulk, missing: missing, shots: SHOTS, sampler: function () { return sampler; },
+  window.__team = { init: init, render: render, demo: demo, judge: judge, seenView: seenView, slotFor: slotFor, moveTo: moveTo, helligkeit: helligkeit, zuDunkel: zuDunkel, shotTime: shotTime, period: period, bulk: bulk, missing: missing, shots: SHOTS, sampler: function () { return sampler; },
     files: function () { return fileList().map(function (f) { return f.name; }); }, state: function () { return st; }, report: function () { return reportText(fileList()); } };
 })();
