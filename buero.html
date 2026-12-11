@@ -228,13 +228,13 @@
   function mitAnwalt(f) { return !!f.fragebogen_am && f.ohne_anwalt !== 'true'; }
   function gutachtenBetrag(g) {
     if (g.art === 'total') { var w = zahl(g.wbw); return w == null ? null : w - (zahl(g.rest) || 0); }
-    var r = zahl(g.rep); return r == null ? null : r + (zahl(g.wm) || 0);
+    var r = zahl(g.rep); return r == null ? null : r - (zahl(g.abzug) || 0) + (zahl(g.wm) || 0);
   }
   function gutachtenNachricht(f, g, du) {
     var b = gutachtenBetrag(g); if (b == null) return '';
-    var total = g.art === 'total', wm = zahl(g.wm), rest = zahl(g.rest);
+    var total = g.art === 'total', wm = zahl(g.wm), rest = zahl(g.rest), abzug = zahl(g.abzug);
     var woraus = total ? 'Wiederbeschaffungswert ' + euro(zahl(g.wbw)) + (rest ? ' abzüglich Restwert ' + euro(rest) : '')
-      : 'Reparaturkosten netto' + (wm ? ' ' + euro(zahl(g.rep)) + ' plus Wertminderung ' + euro(wm) : '');
+      : 'Reparaturkosten netto' + (wm || abzug ? ' ' + euro(zahl(g.rep)) : '') + (abzug ? ' abzüglich ' + euro(abzug) + ' für Vorschäden und Wertverbesserung' : '') + (wm ? ' plus Wertminderung ' + euro(wm) : '');
     // Scheckheft: Verweis auf eine freie Werkstatt nach BGH, Urteil vom 20.10.2009 (VI ZR 53/09). Die Prozentzahl ist der Erfahrungswert des Büros, sie steht nicht im Urteil.
     var bgh = 'nach der Rechtsprechung des Bundesgerichtshofs (Urteil vom 20.10.2009, VI ZR 53/09)';
     var heft = '';
@@ -285,7 +285,7 @@
       i.addEventListener('input', function () { g[schluessel] = i.value.trim(); neu(); sichern(); });
       return el('div', {}, [el('label', { text: titel }), i]);
     }
-    var fRep = el('div', { cls: 'felder' }, [eingabe('Reparaturkosten netto (€)', 'rep'), eingabe('Wertminderung (€), falls vorhanden', 'wm')]);
+    var fRep = el('div', { cls: 'felder' }, [eingabe('Reparaturkosten netto (€)', 'rep'), eingabe('Wertminderung (€), falls vorhanden', 'wm'), eingabe('Abzüge Vorschaden / neu für alt (€)', 'abzug')]);
     var fTot = el('div', { cls: 'felder' }, [eingabe('Wiederbeschaffungswert (€)', 'wbw'), eingabe('Restwert (€)', 'rest')]);
     var heft = wahl('Scheckheftgepflegt:', 'scheckheft', [['ja', 'Ja'], ['nein', 'Nein'], ['unbekannt', 'Unbekannt']]);
     var heftInfo = el('p', { cls: 'small muted', text: 'Angabe des Kunden im Fragebogen: ' + (f.scheckheft === 'ja' ? 'Ja' : f.scheckheft === 'nein' ? 'Nein' : f.scheckheft === 'unbekannt' ? 'Weiß ich nicht' : 'keine') + '. Bei „Ja“ entfällt der Hinweis auf den Abzug.' });
