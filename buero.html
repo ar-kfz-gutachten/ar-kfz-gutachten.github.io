@@ -246,7 +246,7 @@
       : 'Wichtig: Den vollen Betrag gibt es, wenn Ihr Fahrzeug scheckheftgepflegt ist, also durchgängig in der Markenwerkstatt gewartet wurde. Ist das nicht so, darf die Versicherung ' + bgh + ' auf eine günstigere freie Werkstatt verweisen. Nach meiner Erfahrung zahlt sie dann etwa 20 bis 25 % weniger.');
     var anwalt = !mitAnwalt(f) ? '' : (du
       ? '⚖️ Dein Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. In etwa 4 Wochen kannst du dort anrufen und fragen, wie weit dein Schaden ist: '
-      : '⚖️ Ihr Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. In etwa 4 Wochen können Sie dort anrufen und fragen, wie weit Ihr Schaden ist: ') + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr).';
+      : '⚖️ Ihr Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. In etwa 4 Wochen können Sie dort anrufen und fragen, wie weit Ihr Schaden ist: ') + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr) oder per E-Mail an ' + ANWALT.mail + '.';
     var name = f.kunde_name ? ' ' + f.kunde_name : '';
     return [du ? 'Hallo' + name + ',' : 'Guten Tag' + name + ',',
       du ? 'dein Gutachten ist fertig. Du bekommst es zusammen mit dieser Nachricht.' : 'Ihr Gutachten ist fertig. Sie bekommen es zusammen mit dieser Nachricht.',
@@ -424,7 +424,7 @@
   // Nachricht, die der Kunde zusammen mit seinem Paket bekommt (z. B. per WhatsApp)
   var ANWALT = {
     name: 'Rechtsanwalt Artak Gaspar', kanzlei: 'Kanzlei Gaspar, Eschenweg 4, 36272 Niederaula',
-    telefon: '06631 7077436', zeiten: 'Montag bis Freitag, 9 bis 12 Uhr und 14 bis 16 Uhr',
+    telefon: '06631 7077436', mail: 'kanzlei.gaspar@t-online.de', zeiten: 'Montag bis Freitag, 9 bis 12 Uhr und 14 bis 16 Uhr',
     ablauf: 'Der Rechtsanwalt schreibt die Versicherung an und kümmert sich um alles. Das dauert etwa 3 bis 4 Wochen. In dieser Zeit müssen Sie nichts tun und brauchen dort nicht anzurufen.',
     ausnahme: 'Wurden Sie beim Unfall verletzt und geht es um Schmerzensgeld? Dann rufen Sie den Rechtsanwalt bitte gleich an.',
     ablaufDu: 'Der Rechtsanwalt schreibt die Versicherung an und kümmert sich um alles. Das dauert etwa 3 bis 4 Wochen. In dieser Zeit musst du nichts tun und brauchst dort nicht anzurufen.',
@@ -450,7 +450,7 @@
     if (arten.vollmacht_pdf) z.push('✍️ Vollmacht für den Rechtsanwalt');
     if (arten.schein_vorn || arten.schein_hinten) z.push('🪪 Fotos vom Fahrzeugschein');
     if (arten.foto) z.push('📷 Alle Fotos vom Fahrzeug');
-    var anwalt = arten.vollmacht_pdf ? '⚖️ ' + (du ? 'Dein' : 'Ihr') + ' Rechtsanwalt: Artak Gaspar, Telefon ' + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr). Er schreibt die Versicherung an, das dauert etwa 3 bis 4 Wochen. ' +
+    var anwalt = arten.vollmacht_pdf ? '⚖️ ' + (du ? 'Dein' : 'Ihr') + ' Rechtsanwalt: Artak Gaspar, Telefon ' + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr), E-Mail ' + ANWALT.mail + '. Er schreibt die Versicherung an, das dauert etwa 3 bis 4 Wochen. ' +
       (du ? 'So lange musst du nichts tun. Geht es um Schmerzensgeld? Dann ruf ihn bitte gleich an.' : 'So lange müssen Sie nichts tun. Geht es um Schmerzensgeld? Dann rufen Sie ihn bitte gleich an.') + '\n\n' : '';
     var wichtig = 'Wichtig: Das ist noch nicht das Gutachten. Wir arbeiten bereits daran, es ist in Kürze fertig.\n\n';
     var gruss = 'Abdi Rashid\nA. R.-KFZ-Sachverständiger';
@@ -550,7 +550,8 @@
     if (pdfs.some(function (d) { return d.art === 'vollmacht_pdf'; })) {
       y -= 16; d1.drawText(du ? 'Dein Rechtsanwalt' : 'Ihr Rechtsanwalt', { x: M, y: y, size: 13, font: fett, color: dunkel }); y -= 22;
       absatz(ANWALT.name + ' · ' + ANWALT.kanzlei, 11, normal, dunkel, 16);
-      absatz('Telefon ' + ANWALT.telefon + ' · erreichbar ' + ANWALT.zeiten, 11, fett, dunkel, 20);
+      absatz('Telefon ' + ANWALT.telefon + ' · erreichbar ' + ANWALT.zeiten, 11, fett, dunkel, 16);
+      absatz('E-Mail ' + ANWALT.mail, 11, fett, dunkel, 20);
       absatz(du ? ANWALT.ablaufDu : ANWALT.ablauf, 10.5, normal, dunkel, 15); y -= 4;
       absatz(du ? ANWALT.ausnahmeDu : ANWALT.ausnahme, 10.5, fett, dunkel, 15);
     }
