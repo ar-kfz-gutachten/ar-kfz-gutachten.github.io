@@ -55,6 +55,11 @@
   header.top .t { color:#cfe9dc; }
   button.primary, .btnlink.primary { background:#0d0d0d; border-color:#0d0d0d; color:#fff; }
   .fall, .card { box-shadow:none; }
+  .ga-liste { display: grid; gap: 6px; margin: 8px 0; }
+  .ga-doc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #e3e3e3; border-radius: 6px; flex-wrap: wrap; }
+  .ga-doc input { width: auto; margin: 0; }
+  .ga-art { font-weight: 600; min-width: 9em; }
+  .ga-doc .ga-weg { width:auto; margin-left: auto; background: none; border: 0; color: #a33; padding: 0; font-size: .85em; text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -303,6 +308,120 @@
     box.appendChild(anredeSchalter(f, function () { neu(); }));
     box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [kopierK, wa])); box.appendChild(status);
     zeigeFelder(); neu();
+    box.appendChild(gaUnterlagen(f, feld, wa));
+  }
+
+  /* ---------- Gutachten-Unterlagen: das an den Anwalt verschickte Gutachten, ggf. Restwertbörse und Rechnung.
+     Claude legt sie aus Dynarex ab, oder du fügst die PDFs hier selbst hinzu. Gesendet wird mit der Nachricht oben. ---------- */
+  var GA_ARTEN = { ga_gutachten: 'Gutachten', ga_restwert: 'Restwerte (überregional)', ga_rechnung: 'Rechnung', ga_anlage: 'Anlage' };
+  function gaArtVonName(n) {
+    n = n.toLowerCase();
+    if (/rechnung/.test(n)) return 'ga_rechnung';
+    if (/restwert|rest_wert|restw|autoonline|carcasion|car\.tv/.test(n)) return 'ga_restwert';
+    if (/gutachten/.test(n)) return 'ga_gutachten';
+    return 'ga_anlage';
+  }
+  function gaBetreff(f, du) { return (du ? 'Dein' : 'Ihr') + ' Gutachten' + (f.kennzeichen ? ' – ' + f.kennzeichen : '') + ' – A. R.-KFZ-Sachverständiger'; }
+  function portalRuf(body) {
+    return db.auth.getSession().then(function (se) {
+      return fetch(K.url + '/functions/v1/portal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (se.data.session ? se.data.session.access_token : '') }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
+    });
+  }
+  function gaUnterlagen(f, feld, waAlt) {
+    var box = el('div', { cls: 'versand' }), liste = el('div', { cls: 'ga-liste' }), meldung = el('p', { cls: 'small', role: 'status' });
+    var reihe = el('div', { cls: 'row' }), docs = [];
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    var auswahl = el('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: 'multiple', hidden: 'hidden' });
+    box.appendChild(el('h3', { text: 'Gutachten an den Kunden senden' }));
+    box.appendChild(el('p', { cls: 'small muted', text: 'Hier liegt das Gutachten so, wie es an den Anwalt gegangen ist. Häkchen setzen, was der Kunde bekommen soll; die Nachricht oben geht mit.' }));
+    box.appendChild(liste); box.appendChild(reihe); box.appendChild(meldung); box.appendChild(auswahl);
+    function gewaehlt() { return docs.filter(function (d) { return d.an && d.datei; }); }
+    function dateien() { return gewaehlt().map(function (d) { return d.datei; }); }
+    function zeichne() {
+      liste.textContent = '';
+      if (!docs.length) liste.appendChild(el('p', { cls: 'small muted', text: 'Noch keine Unterlagen abgelegt. Sag mir „Gutachten fertig“, dann lege ich sie aus Dynarex hier ab, oder füg die PDFs selbst hinzu.' }));
+      docs.forEach(function (d) {
+        var cb = el('input', { type: 'checkbox' }); cb.checked = d.an;
+        cb.addEventListener('change', function () { d.an = cb.checked; knoepfe(); });
+        var weg = el('button', { type: 'button', cls: 'ga-weg', text: 'entfernen', on: { click: function () {
+          if (!weg.dataset.sicher) { weg.dataset.sicher = '1'; weg.textContent = 'wirklich entfernen?'; setTimeout(function () { delete weg.dataset.sicher; weg.textContent = 'entfernen'; }, 6000); return; }
+          weg.disabled = true;
+          portalRuf({ aktion: 'ablageWeg', fall_id: f.id, pfad: d.pfad }).then(function (j) {
+            if (!j.ok) throw new Error(j.fehler || 'Fehler');
+            docs = docs.filter(function (x) { return x !== d; }); zeichne(); knoepfe();
+          }).catch(function () { weg.disabled = false; meldung.className = 'small err'; meldung.textContent = 'Entfernen hat nicht geklappt.'; });
+        } } });
+        var oeffnen = el('a', { href: '#', text: d.name, on: { click: function (e) { e.preventDefault(); if (d.datei) laden(d.datei, d.name); } } });
+        liste.appendChild(el('label', { cls: 'ga-doc' }, [cb, el('span', { cls: 'ga-art', text: GA_ARTEN[d.art] || 'Anlage' }), oeffnen, d.datei ? null : el('span', { cls: 'small muted', text: ' (lädt …)' }), weg]));
+      });
+    }
+    function sende(was, ersatz) {
+      var w = navigator.canShare(was) ? was : ersatz && navigator.canShare(ersatz) ? ersatz : { files: dateien() };
+      navigator.share(w).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Gutachten an den Kunden geteilt.'; })
+        .catch(function (e) { if (!e || e.name !== 'AbortError') { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt. Bitte noch einmal tippen.'; } });
+    }
+    function knoepfe() {
+      reihe.textContent = '';
+      var fs = dateien(), du = anredeDu(f), kannTeilen = false;
+      if (waAlt) waAlt.hidden = !!fs.length;     // mit Unterlagen gibt es nur noch die Sende-Knöpfe unten
+      try { kannTeilen = !!(fs.length && navigator.share && navigator.canShare && navigator.canShare({ files: fs })); } catch (e) { kannTeilen = false; }
+      var hinzu = el('button', { type: 'button', text: 'PDF hinzufügen', on: { click: function () { auswahl.click(); } } });
+      if (!fs.length) { reihe.appendChild(hinzu); return; }
+      if (kannTeilen) {
+        reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: dateien(), title: feld.value }); } } }));
+        reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: dateien(), title: gaBetreff(f, anredeDu(f)), text: feld.value }, { files: dateien(), title: gaBetreff(f, anredeDu(f)) }); } } }));
+      } else {
+        reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
+          gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
+          window.open(waMit(f, feld.value), '_blank', 'noopener');
+          meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die PDFs liegen im Download-Ordner: bitte in den Chat ziehen.';
+        } } }));
+        reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
+          gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
+          location.href = 'mailto:?subject=' + encodeURIComponent(gaBetreff(f, du)) + '&body=' + encodeURIComponent(feld.value);
+          meldung.className = 'small okmsg'; meldung.textContent = 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.';
+        } } }));
+      }
+      reihe.appendChild(hinzu);
+    }
+    function holeDatei(d) {
+      return db.storage.from('faelle').download(d.pfad).then(function (x) {
+        if (x.error) throw x.error;
+        try { d.datei = new File([x.data], d.name, { type: 'application/pdf' }); } catch (e) { d.datei = x.data; }
+      });
+    }
+    function lade() {
+      return db.from('dateien').select('art, name, pfad').eq('fall_id', f.id).like('art', 'ga_%').order('name').then(function (r) {
+        if (r.error) throw r.error;
+        var alt = {}; docs.forEach(function (d) { alt[d.pfad] = d; });
+        var reihenfolge = ['ga_gutachten', 'ga_restwert', 'ga_anlage', 'ga_rechnung'];
+        docs = r.data.sort(function (a, b) { return reihenfolge.indexOf(a.art) - reihenfolge.indexOf(b.art); }).map(function (d) {
+          return alt[d.pfad] || { art: d.art, name: d.name, pfad: d.pfad, an: d.art !== 'ga_rechnung', datei: null };
+        });
+        zeichne(); knoepfe();
+        // Vorab laden: am iPhone darf das Teilen-Menü nur direkt nach dem Tippen kommen
+        return Promise.all(docs.filter(function (d) { return !d.datei; }).map(function (d) { return holeDatei(d).then(function () { zeichne(); knoepfe(); }); }));
+      }).catch(function () { meldung.className = 'small err'; meldung.textContent = 'Die Unterlagen konnten nicht geladen werden.'; });
+    }
+    auswahl.addEventListener('change', function () {
+      var neu = Array.prototype.slice.call(auswahl.files || []).filter(function (x) { return /\.pdf$/i.test(x.name) || x.type === 'application/pdf'; });
+      auswahl.value = '';
+      if (!neu.length) return;
+      meldung.className = 'small'; meldung.textContent = 'Wird abgelegt …';
+      var namen = neu.map(function (x) { return { art: gaArtVonName(x.name), name: ascii(x.name.replace(/\.pdf$/i, '')) + '.pdf' }; });
+      portalRuf({ aktion: 'ablage', fall_id: f.id, dateien: namen }).then(function (j) {
+        if (!j.ok) throw new Error(j.fehler || 'Fehler');
+        return Promise.all(j.dateien.map(function (d, i) {
+          return fetch(K.url + '/storage/v1/object/upload/sign/faelle/' + d.pfad.split('/').map(encodeURIComponent).join('/') + '?token=' + encodeURIComponent(d.uploadToken),
+            { method: 'PUT', headers: { apikey: K.key, 'Content-Type': 'application/pdf', 'x-upsert': 'true' }, body: neu[i] })
+            .then(function (r) { if (!r.ok) throw new Error('upload ' + r.status); });
+        }));
+      }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Abgelegt.'; return lade(); })
+        .catch(function (e) { meldung.className = 'small err'; meldung.textContent = 'Ablegen hat nicht geklappt: ' + (e && e.message ? e.message : ''); });
+    });
+    lade();
+    return box;
   }
 
   /* ---------- Neue Fotos anfordern (z. B. zu dunkel). Alte Fotos bleiben in einem Unterordner, werden aber nicht mehr verwendet. ---------- */
@@ -601,7 +720,7 @@
     } catch (e) { vonSelbstKopiert = Promise.resolve(false); textDa = textFehlt = null; }
     db.from('dateien').select('art, name, pfad').eq('fall_id', f.id).order('name').then(function (r) {
       if (r.error) throw r.error;
-      r.data = r.data.filter(function (d) { return !/_alt$/.test(d.art); });
+      r.data = r.data.filter(function (d) { return !/_alt$/.test(d.art) && !/^ga_/.test(d.art); });
       if (!r.data.length) throw new Error('Zu diesem Fall liegen noch keine Dateien vor.');
       // zip: Paket fürs Büro. zipK: Paket für den Kunden (ohne die internen Besichtigungsnotizen)
       var zip = new window.JSZip(), dir = zip.folder(ordnerName(f)), n = 0, arten = {};
