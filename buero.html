@@ -264,7 +264,7 @@
     var g = {}; Object.keys(f.gutachten || {}).forEach(function (k) { g[k] = f.gutachten[k]; });
     if (!g.art) g.art = 'rep';
     if (!g.scheckheft) g.scheckheft = f.scheckheft === 'ja' || f.scheckheft === 'nein' ? f.scheckheft : 'unbekannt';
-    var warte = null, status = el('p', { cls: 'small', role: 'status' });
+    var warte = null, unterlagen = null, status = el('p', { cls: 'small', role: 'status' });
     var feld = el('textarea', { rows: '14', 'aria-label': 'Nachricht an den Kunden zum fertigen Gutachten' });
     function sichern() {      // Zahlen im Fall merken (auch für das andere Gerät), kurz nach der letzten Eingabe
       clearTimeout(warte);
@@ -274,7 +274,8 @@
       var t = gutachtenNachricht(f, g, anredeDu(f));
       feld.value = t; kopierK.disabled = !t; wa.style.pointerEvents = t ? '' : 'none'; wa.style.opacity = t ? '' : '.5';
       wa.href = waMit(f, t);
-      status.className = 'small muted'; status.textContent = t ? '' : 'Bitte erst die Beträge aus dem Gutachten eintragen.';
+      status.className = 'small muted'; status.textContent = t ? '' : (g.art === 'total' ? 'Bei Totalschaden bitte Wiederbeschaffungswert und Restwert eintragen.' : 'Bitte erst die Beträge aus dem Gutachten eintragen.');
+      if (unterlagen && unterlagen.aktualisiere) unterlagen.aktualisiere();
     }
     function wahl(titel, schluessel, werte) {      // Knopfreihe, genau einer ist gewählt
       var knoepfe = werte.map(function (w) {
@@ -308,7 +309,8 @@
     box.appendChild(anredeSchalter(f, function () { neu(); }));
     box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [kopierK, wa])); box.appendChild(status);
     zeigeFelder(); neu();
-    box.appendChild(gaUnterlagen(f, feld, wa));
+    unterlagen = gaUnterlagen(f, feld, wa); box.appendChild(unterlagen);
+    feld.addEventListener('input', function () { unterlagen.aktualisiere(); });
   }
 
   /* ---------- Gutachten-Unterlagen: das an den Anwalt verschickte Gutachten, ggf. Restwertbörse und Rechnung.
@@ -368,6 +370,10 @@
       try { kannTeilen = !!(fs.length && navigator.share && navigator.canShare && navigator.canShare({ files: fs })); } catch (e) { kannTeilen = false; }
       var hinzu = el('button', { type: 'button', text: 'PDF hinzufügen', on: { click: function () { auswahl.click(); } } });
       if (!fs.length) { reihe.appendChild(hinzu); return; }
+      if (!feld.value.trim()) {      // ohne Nachricht würde nur die PDF ankommen
+        reihe.appendChild(el('p', { cls: 'small err', text: 'Die Nachricht oben ist leer. Bitte erst die Beträge eintragen, dann geht die Nachricht mit dem Gutachten raus.' }));
+        reihe.appendChild(hinzu); return;
+      }
       if (kannTeilen) {
         reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: dateien(), title: feld.value }); } } }));
         reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: dateien(), title: gaBetreff(f, anredeDu(f)), text: feld.value }, { files: dateien(), title: gaBetreff(f, anredeDu(f)) }); } } }));
@@ -420,6 +426,7 @@
       }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Abgelegt.'; return lade(); })
         .catch(function (e) { meldung.className = 'small err'; meldung.textContent = 'Ablegen hat nicht geklappt: ' + (e && e.message ? e.message : ''); });
     });
+    box.aktualisiere = knoepfe;
     lade();
     return box;
   }
