@@ -303,7 +303,9 @@
     feld.addEventListener('input', function () { wa.href = waMit(f, feld.value); });
     box.textContent = '';
     box.appendChild(el('h3', { text: 'Gutachten fertig: Nachricht an den Kunden' }));
-    box.appendChild(el('p', { cls: 'small muted', text: 'Trag die Beträge aus dem Gutachten ein. Die Nachricht entsteht daraus von selbst, das Gutachten schickst du dazu.' }));
+    var vs = g.versand;
+    if (vs) box.appendChild(el('p', { cls: 'small okmsg', text: 'Gutachten ' + (vs.nr || '') + ' wurde aus Dynarex verschickt an ' + (vs.an || 'den Anwalt') + (vs.am ? ' (' + new Date(vs.am).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ')' : '') + '.' + (vs.ausgelesen ? ' Die Beträge habe ich aus dem Gutachten ausgelesen: bitte kurz prüfen.' : '') }));
+    box.appendChild(el('p', { cls: 'small muted', text: vs ? 'Die Nachricht entsteht aus den Beträgen von selbst, das Gutachten liegt unten bereit.' : 'Trag die Beträge aus dem Gutachten ein. Die Nachricht entsteht daraus von selbst, das Gutachten schickst du dazu.' }));
     box.appendChild(wahl('Schaden:', 'art', [['rep', 'Reparaturschaden'], ['total', 'Totalschaden']]));
     box.appendChild(fRep); box.appendChild(fTot); box.appendChild(heft); box.appendChild(heftInfo);
     box.appendChild(anredeSchalter(f, function () { neu(); }));
@@ -496,7 +498,8 @@
       aktionen.appendChild(besKnopf);
       if (besOffen[f.id]) besFuelle(f, besBox, besKnopf);
       var gaBox = el('div', { cls: 'ga' }); gaBox.hidden = !gaOffen[f.id];
-      if (f.fragebogen_am || f.fotos_am) aktionen.appendChild(el('button', { type: 'button', text: 'Gutachten fertig', on: { click: function () {
+      var gaBereit = !!(f.gutachten && f.gutachten.versand);      // Dynarex hat das Gutachten verschickt, die Unterlagen liegen bereit
+      if (f.fragebogen_am || f.fotos_am || gaBereit) aktionen.appendChild(el('button', { type: 'button', cls: gaBereit ? 'primary' : '', text: gaBereit ? 'Gutachten fertig: an Kunden senden' : 'Gutachten fertig', on: { click: function () {
         gaOffen[f.id] = !gaOffen[f.id]; gaBox.hidden = !gaOffen[f.id];
         if (gaOffen[f.id]) gaFuelle(f, gaBox);
       } } }));
