@@ -235,6 +235,7 @@
     if (g.art === 'total') { var w = zahl(g.wbw); return w == null ? null : w - (zahl(g.rest) || 0); }
     var r = zahl(g.rep); return r == null ? null : r - (zahl(g.abzug) || 0) + (zahl(g.wm) || 0);
   }
+  var GOOGLE_BEWERTUNG = 'https://search.google.com/local/writereview?placeid=ChIJ4Rs-FIU3o0cRlmdDYyggkGI';
   function gutachtenNachricht(f, g, du) {
     var b = gutachtenBetrag(g); if (b == null) return '';
     var total = g.art === 'total', wm = zahl(g.wm), rest = zahl(g.rest), abzug = zahl(g.abzug);
@@ -257,6 +258,8 @@
       du ? 'dein Gutachten ist fertig. Du bekommst es zusammen mit dieser Nachricht.' : 'Ihr Gutachten ist fertig. Sie bekommen es zusammen mit dieser Nachricht.',
       '💶 ' + (du ? 'Nach dem Gutachten bekommst du ungefähr ' : 'Nach dem Gutachten bekommen Sie ungefähr ') + euro(b) + ' ausgezahlt (' + woraus + ').',
       heft, anwalt,
+      '⭐ ' + (du ? 'Ich habe alles gegeben, damit du rundum zufrieden bist. Wenn dir meine Arbeit gefallen hat, freue ich mich sehr über deine Bewertung bei Google. Das dauert nur eine Minute und hilft mir sehr: '
+        : 'Ich habe alles gegeben, damit Sie rundum zufrieden sind. Wenn Ihnen meine Arbeit gefallen hat, freue ich mich sehr über Ihre Bewertung bei Google. Das dauert nur eine Minute und hilft mir sehr: ') + GOOGLE_BEWERTUNG,
       du ? 'Hast du Fragen? Ruf mich gern an oder schreib mir: 0173 8522037' : 'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037',
       (du ? 'Viele Grüße' : 'Freundliche Grüße') + '\nAbdi Rashid\nA. R.-KFZ-Sachverständiger'].filter(Boolean).join('\n\n');
   }
