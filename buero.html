@@ -164,6 +164,7 @@
   }
   // Komplette Aufnahme durch einen Mitarbeiter vor Ort: Fragebogen mit dem Kunden, Unterschriften, danach die Fotos
   function aufnahmeText(f) {
+    if (f.fragebogen_am) return mitarbeiterText(f);     // Fragebogen und Unterschriften liegen schon vor: es fehlen nur noch die Fotos
     return 'Hallo, danke für deine Hilfe! Über diesen Link nimmst du den Schaden' + (f.kennzeichen ? ' am ' + f.kennzeichen : '') + (f.kunde_name ? ' (' + f.kunde_name + ')' : '') + ' komplett zusammen mit dem Kunden auf:\n\n' +
       '1. Den Fragebogen gemeinsam mit dem Kunden ausfüllen. Die Angaben kommen vom Kunden.\n' +
       '2. Vollmacht und Abtretung unterschreibt der Kunde selbst mit dem Finger, nicht du.\n' +
