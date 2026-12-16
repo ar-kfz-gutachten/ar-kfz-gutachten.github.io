@@ -256,10 +256,18 @@
   .faq summary { cursor: pointer; padding: 14px 0; font-weight: 600; min-height: 48px; }
   .faq summary:focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
   .faq details p { margin: 0 0 14px; color: var(--muted); }
-  .sprachen { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
-  .sprachen button { font: 600 16px var(--font); min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
-  .sprachen button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .sprachen button:focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+  #view-kunde .top-in { position: relative; }
+  .sprachwahl { position: absolute; right: 0; top: calc(100% + 58px); z-index: 30; }   /* unten rechts im Foto, frei vom Logo */
+  #view-kunde:not(.hero) .sprachwahl { display: none; }
+  .sw-knopf { display: inline-flex; align-items: center; gap: 6px; font: 600 14px var(--font); min-height: 38px; padding: 0 12px; border-radius: 99px;
+    border: 1px solid rgba(255,255,255,.55); background: rgba(0,0,0,.35); color: #fff; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .sw-liste { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; display: grid; }
+  .sw-liste[hidden] { display: none; }
+  .sw-liste button { font: 500 16px var(--font); text-align: start; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
+  .sw-liste button[aria-pressed="true"] { background: #eef5f1; color: var(--gruen, #1f7a55); font-weight: 700; }
+  .sw-knopf:focus-visible, .sw-liste button:focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px; }
+  [dir="rtl"] .sprachwahl { right: auto; left: 0; } [dir="rtl"] .sw-liste { right: auto; left: 0; }
   [dir="rtl"] input[type="tel"], [dir="rtl"] #iban, [dir="rtl"] #kennz, [dir="rtl"] #kennzGegner, [dir="rtl"] .plate, [dir="rtl"] .mono { direction: ltr; text-align: right; }
   header p.seite { font-weight: 700; color: var(--ink); background: var(--cream); border-radius: 6px; padding: 6px 12px; display: inline-block; margin: 0 0 8px; }
   .gruende { margin: 0; padding-inline-start: 22px; }
@@ -365,10 +373,7 @@
   .card.schnell { border-top:3px solid var(--gruen); }
   .card.schnell label.btn { background:var(--gruen); border-color:var(--gruen); color:#fff; }
   /* Startseiten: großes Fahrzeugfoto mit der Überschrift darauf */
-  .view.hero .top { background:linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.78)), url('beispiele/vl.jpg') center 60%/cover; padding-bottom:170px; }
-  .view.hero main { margin-top:-150px; position:relative; }
-  main header h1.x-unused, .view.hero main header h1 { color:#fff; text-shadow:0 1px 12px rgba(0,0,0,.45); }
-  .view.hero main header p { color:#eee; }
+  .view.hero .top { background:linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,.55)), url('beispiele/vl.jpg') center 60%/cover; padding-bottom:110px; }
   @media (max-height: 500px) {
     .view.hero .top { background:#0d0d0d !important; padding-bottom:9px !important; }
     .view.hero main { margin-top:0 !important; }

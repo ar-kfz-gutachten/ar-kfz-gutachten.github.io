@@ -4,7 +4,7 @@
   'use strict';
   var L = window.PORTAL_LIVE; if (!L || !L.uebersetze) return;
   var SPR = [['de', 'Deutsch'], ['en', 'English'], ['tr', 'Türkçe'], ['ar', 'العربية'], ['ru', 'Русский'], ['uk', 'Українська'], ['sq', 'Shqip'], ['so', 'Soomaali']];
-  var NAME = { en: 'Englisch', tr: 'Türkisch', ar: 'Arabisch', ru: 'Russisch', uk: 'Ukrainisch', sq: 'Albanisch', so: 'Somali' };
+  var NAME = { du: 'Deutsch (Du-Form)', en: 'Englisch', tr: 'Türkisch', ar: 'Arabisch', ru: 'Russisch', uk: 'Ukrainisch', sq: 'Albanisch', so: 'Somali' };
   var lang = 'de', dict = {}, orig = new WeakMap(), gesetzt = new WeakMap(), phOrig = new WeakMap(), queue = {}, offen = {}, versuche = {}, timer = null;
   function lade(l) { try { return JSON.parse(localStorage.getItem('portal-woerter-' + l) || '{}'); } catch (x) { return {}; } }
   function merke() { try { localStorage.setItem('portal-woerter-' + lang, JSON.stringify(dict)); } catch (x) {} }
@@ -79,27 +79,41 @@
   }
   function setze(l) {
     lang = NAME[l] ? l : 'de'; dict = lang === 'de' ? {} : lade(lang); queue = {}; offen = {}; versuche = {};
-    try { localStorage.setItem('portal-sprache', lang); } catch (x) {}
-    document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    Array.prototype.forEach.call(document.querySelectorAll('.sprachen button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === lang)); });
+    if (lang !== 'du') { try { localStorage.setItem('portal-sprache', lang); } catch (x) {} }   // Du-Form gilt nur für den Mitarbeiter-Link
+    document.documentElement.lang = lang === 'du' ? 'de' : lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    Array.prototype.forEach.call(document.querySelectorAll('.sprachen button[data-l]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === (lang === 'du' ? 'de' : lang))); });
+    Array.prototype.forEach.call(document.querySelectorAll('.sw-name'), function (e) { var n = SPR.filter(function (x) { return x[0] === (lang === 'du' ? 'de' : lang); })[0]; e.textContent = n ? n[1] : 'Deutsch'; });
+    if (hinweisEl) hinweisEl.hidden = lang === 'de' || lang === 'du';
     alles(document.body);
   }
 
-  /* Auswahl oben auf der Startseite und über der Foto-Strecke */
-  function leiste() {
-    var box = document.createElement('div'); box.className = 'sprachen'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Sprache / Language');
+  /* Kleiner Sprach-Knopf oben rechts (Weltkugel + Sprache), die Liste klappt erst beim Antippen auf */
+  function wahl() {
+    var box = document.createElement('div'); box.className = 'sprachen sprachwahl'; box.setAttribute('data-nt', '');
+    var knopf = document.createElement('button'); knopf.type = 'button'; knopf.className = 'sw-knopf';
+    knopf.setAttribute('aria-haspopup', 'true'); knopf.setAttribute('aria-expanded', 'false'); knopf.setAttribute('aria-label', 'Sprache / Language');
+    knopf.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span class="sw-name">Deutsch</span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>';
+    var liste = document.createElement('div'); liste.className = 'sw-liste'; liste.hidden = true;
+    function zu() { liste.hidden = true; knopf.setAttribute('aria-expanded', 'false'); }
+    knopf.addEventListener('click', function (e) { e.stopPropagation(); liste.hidden = !liste.hidden; knopf.setAttribute('aria-expanded', String(!liste.hidden)); });
     SPR.forEach(function (s) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = s[1]; b.lang = s[0]; b.setAttribute('data-l', s[0]); b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('click', function () { setze(s[0]); });
-      box.appendChild(b);
+      b.addEventListener('click', function () { setze(s[0]); zu(); });
+      liste.appendChild(b);
     });
+    document.addEventListener('click', function (e) { if (!box.contains(e.target)) zu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
+    box.appendChild(knopf); box.appendChild(liste);
     return box;
   }
+  var hinweisEl = null;
+  var kopf = document.querySelector('#view-kunde .top-in');
+  if (kopf) kopf.appendChild(wahl());
   var start = document.querySelector('#view-kunde .step[data-step="0"]');
   if (start) {
-    var hinweis = document.createElement('p'); hinweis.className = 'small'; hinweis.style.margin = '-8px 0 18px';
-    hinweis.textContent = 'Sie dürfen alle Antworten in Ihrer Sprache schreiben. Wir übersetzen sie ins Deutsche.';
-    start.insertBefore(hinweis, start.firstChild); start.insertBefore(leiste(), start.firstChild);
+    hinweisEl = document.createElement('p'); hinweisEl.className = 'small'; hinweisEl.style.margin = '0 0 14px'; hinweisEl.hidden = true;
+    hinweisEl.textContent = 'Sie dürfen alle Antworten in Ihrer Sprache schreiben. Wir übersetzen sie ins Deutsche.';
+    start.insertBefore(hinweisEl, start.firstChild);
   }
 
   /* Freitexte des Kunden vor dem Absenden ins Deutsche bringen, damit Gutachter und Anwalt sie lesen können */
@@ -109,13 +123,14 @@
     deutsch: function (d) {
       var fremd = function (v) { return /[^\u0000-ɏḀ-ỿ -⁯€]/.test(v); };
       var frei = ['schilderung', 'vorschadenWo', 'zeugen', 'polizei', 'rsDetails'], ort = ['unfallort', 'standort'];
+      var deutsch = lang === 'de' || lang === 'du';
       var keys = frei.concat(ort).filter(function (k) {
-        var v = String(d[k] || '').trim(); return v && (fremd(v) || (lang !== 'de' && frei.indexOf(k) > -1));
+        var v = String(d[k] || '').trim(); return v && (fremd(v) || (!deutsch && frei.indexOf(k) > -1));
       });
-      var out = lang !== 'de' ? { sprache: NAME[lang] || lang } : keys.length ? { sprache: 'nicht Deutsch' } : {};
+      var out = !deutsch ? { sprache: NAME[lang] || lang } : keys.length ? { sprache: 'nicht Deutsch' } : {};
       if (!keys.length) return Promise.resolve(out);
       return L.nachDeutsch(keys.map(function (k) { return String(d[k]); })).then(function (res) {
-        if (res) keys.forEach(function (k, i) { if (typeof res[i] === 'string' && res[i].trim()) out[k] = res[i].trim() + (k === 'schilderung' ? ' [automatisch übersetzt' + (NAME[lang] ? ' aus: ' + NAME[lang] : '') + ']' : ''); });
+        if (res) keys.forEach(function (k, i) { if (typeof res[i] === 'string' && res[i].trim()) out[k] = res[i].trim() + (k === 'schilderung' ? ' [automatisch übersetzt' + (!deutsch && NAME[lang] ? ' aus: ' + NAME[lang] : '') + ']' : ''); });
         return out;
       });
     }
@@ -130,5 +145,6 @@
   });
   mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder'] });
   var gewaehlt = 'de'; try { gewaehlt = localStorage.getItem('portal-sprache') || 'de'; } catch (x) {}
+  try { if (new URLSearchParams(location.search).get('du') === '1' && gewaehlt === 'de') gewaehlt = 'du'; } catch (x) {}   // Link für Mitarbeiter: Du-Form
   setze(gewaehlt);
 })();

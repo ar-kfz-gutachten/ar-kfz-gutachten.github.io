@@ -160,7 +160,7 @@
   }
   function waMit(f, text) { return 'https://wa.me/' + waNummer(f.notiz_handy || f.kunde_telefon || '') + '?text=' + encodeURIComponent(text); }
   function mitarbeiterText(f) {
-    return 'Hallo, danke für deine Hilfe! Bitte mach die Fotos' + (f.kennzeichen ? ' vom ' + f.kennzeichen : '') + ' und lade sie über diesen Link hoch. Am schnellsten: alle Fotos machen, Handy quer, möglichst bei Tageslicht, dann alle auf einmal hochladen. Die Liste, welche Fotos ich brauche, steht auf der Seite.\n' + kundenLink(f) + '#fotos';
+    return 'Hallo, danke für deine Hilfe! Bitte mach die Fotos' + (f.kennzeichen ? ' vom ' + f.kennzeichen : '') + ' und lade sie über diesen Link hoch. Am schnellsten: alle Fotos machen, Handy quer, möglichst bei Tageslicht, dann alle auf einmal hochladen. Die Liste, welche Fotos ich brauche, steht auf der Seite.\n' + kundenLink(f) + '&du=1#fotos';
   }
   // Komplette Aufnahme durch einen Mitarbeiter vor Ort: Fragebogen mit dem Kunden, Unterschriften, danach die Fotos
   function aufnahmeText(f) {
@@ -169,7 +169,7 @@
       '1. Den Fragebogen gemeinsam mit dem Kunden ausfüllen. Die Angaben kommen vom Kunden.\n' +
       '2. Vollmacht und Abtretung unterschreibt der Kunde selbst mit dem Finger, nicht du.\n' +
       '3. Danach alle Fotos machen: Handy quer, möglichst bei Tageslicht, Fahrzeugschein vorn und hinten nicht vergessen. Welche Fotos ich brauche, steht auf der Seite.\n\n' +
-      'Wenn alles hochgeladen ist, bekomme ich es automatisch. Bei Fragen ruf mich an: 0173 8522037\n' + kundenLink(f);
+      'Wenn alles hochgeladen ist, bekomme ich es automatisch. Bei Fragen ruf mich an: 0173 8522037\n' + kundenLink(f) + '&du=1';
   }
   function waLink(f) { return waMit(f, einladung(f, anredeDu(f))); }
   var STATUS = { offen: ['Wartet auf Kunde', ''], fragebogen: ['Fragebogen da, Fotos fehlen', 'teil'], vollstaendig: ['Vollständig', 'voll'], abgeschlossen: ['Abgeschlossen', 'zu'], widerrufen: ['Widerrufen', 'wr'] };
