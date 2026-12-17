@@ -60,6 +60,11 @@
   .ga-doc input { width: auto; margin: 0; }
   .ga-art { font-weight: 600; min-width: 9em; }
   .ga-doc .ga-weg { width:auto; margin-left: auto; background: none; border: 0; color: #a33; padding: 0; font-size: .85em; text-decoration: underline; }
+  .bew-fotos .bew-reihe { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .bew-foto { display: grid; gap: 4px; justify-items: center; width: 120px; padding: 6px; border: 1px solid #e3e3e3; border-radius: 8px; cursor: pointer; }
+  .bew-foto img { width: 108px; height: 80px; object-fit: cover; border-radius: 4px; background: #f2f2f2; }
+  .bew-foto input { width: auto; margin: 0; }
+  .bew-kz { opacity: .6; }
 </style>
 </head>
 <body>
@@ -268,7 +273,10 @@
       '💶 ' + (du ? 'Nach dem Gutachten bekommst du ungefähr ' : 'Nach dem Gutachten bekommen Sie ungefähr ') + euro(b) + ' ausgezahlt (' + woraus + ').',
       heft, anwalt,
       '⭐ ' + (du ? 'Ich habe alles gegeben, damit du rundum zufrieden bist. Wenn dir meine Arbeit gefallen hat, freue ich mich sehr über deine Bewertung bei Google. Das dauert nur eine Minute und hilft mir sehr: '
-        : 'Ich habe alles gegeben, damit Sie rundum zufrieden sind. Wenn Ihnen meine Arbeit gefallen hat, freue ich mich sehr über Ihre Bewertung bei Google. Das dauert nur eine Minute und hilft mir sehr: ') + GOOGLE_BEWERTUNG,
+        : 'Ich habe alles gegeben, damit Sie rundum zufrieden sind. Wenn Ihnen meine Arbeit gefallen hat, freue ich mich sehr über Ihre Bewertung bei Google. Das dauert nur eine Minute und hilft mir sehr: ') + GOOGLE_BEWERTUNG +
+        (f._bewFotos ? '\n' + (f._bewFotos === 1
+          ? (du ? 'Ein Foto von deinem Schaden habe ich dir mitgeschickt. Wenn du magst, lade es bei der Bewertung einfach mit hoch.' : 'Ein Foto von Ihrem Schaden habe ich Ihnen mitgeschickt. Wenn Sie mögen, laden Sie es bei der Bewertung einfach mit hoch.')
+          : (du ? 'Zwei Fotos von deinem Schaden habe ich dir mitgeschickt. Wenn du magst, lade sie bei der Bewertung einfach mit hoch.' : 'Zwei Fotos von Ihrem Schaden habe ich Ihnen mitgeschickt. Wenn Sie mögen, laden Sie sie bei der Bewertung einfach mit hoch.')) : ''),
       du ? 'Hast du Fragen? Ruf mich gern an oder schreib mir: 0173 8522037' : 'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037',
       (du ? 'Viele Grüße' : 'Freundliche Grüße') + '\nAbdi Rashid\nA. R.-KFZ-Sachverständiger'].filter(Boolean).join('\n\n');
   }
@@ -323,7 +331,7 @@
     box.appendChild(anredeSchalter(f, function () { neu(); }));
     box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [kopierK, wa])); box.appendChild(status);
     zeigeFelder(); neu();
-    unterlagen = gaUnterlagen(f, feld, wa); box.appendChild(unterlagen);
+    unterlagen = gaUnterlagen(f, feld, wa, neu); box.appendChild(unterlagen);
     feld.addEventListener('input', function () { unterlagen.aktualisiere(); });
   }
 
@@ -344,7 +352,7 @@
         .then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
     });
   }
-  function gaUnterlagen(f, feld, waAlt) {
+  function gaUnterlagen(f, feld, waAlt, nachrichtNeu) {
     var box = el('div', { cls: 'versand' }), liste = el('div', { cls: 'ga-liste' }), meldung = el('p', { cls: 'small', role: 'status' });
     var reihe = el('div', { cls: 'row' }), docs = [];
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -353,7 +361,44 @@
     box.appendChild(el('p', { cls: 'small muted', text: 'Hier liegt das Gutachten so, wie es an den Anwalt gegangen ist. Häkchen setzen, was der Kunde bekommen soll; die Nachricht oben geht mit.' }));
     box.appendChild(liste); box.appendChild(reihe); box.appendChild(meldung); box.appendChild(auswahl);
     function gewaehlt() { return docs.filter(function (d) { return d.an && d.datei; }); }
-    function dateien() { return gewaehlt().map(function (d) { return d.datei; }); }
+    function dateien() { return gewaehlt().map(function (d) { return d.datei; }).concat(bewFotos.filter(function (p) { return p.an && p.datei; }).map(function (p) { return p.datei; })); }
+    // Schadenfotos für die Google-Bewertung: höchstens 2, ohne lesbares Kennzeichen vorausgewählt
+    var bewFotos = [], bewBox = el('div', { cls: 'bew-fotos' });
+    function bewZaehlen() {
+      var n = bewFotos.filter(function (p) { return p.an; }).length;
+      if (f._bewFotos !== n) { f._bewFotos = n; if (nachrichtNeu) nachrichtNeu(); }
+    }
+    function bewZeichne() {
+      bewBox.textContent = '';
+      if (!bewFotos.length) return;
+      bewBox.appendChild(el('p', { cls: 'small', text: 'Fotos für die Google-Bewertung (höchstens 2, ohne Kennzeichen):' }));
+      var reihe2 = el('div', { cls: 'bew-reihe' });
+      bewFotos.forEach(function (p) {
+        var cb = el('input', { type: 'checkbox' }); cb.checked = p.an; cb.disabled = !p.an && bewFotos.filter(function (x) { return x.an; }).length >= 2;
+        cb.addEventListener('change', function () { p.an = cb.checked; bewZeichne(); bewZaehlen(); knoepfe(); });
+        var bild = el('img', { alt: p.name, src: p.url || '' });
+        reihe2.appendChild(el('label', { cls: 'bew-foto' + (p.kennzeichen ? ' bew-kz' : '') }, [bild, el('span', { cls: 'small', text: (p.kennzeichen ? '⚠️ Kennzeichen zu sehen' : p.kennzeichen === null ? 'nicht geprüft' : 'ohne Kennzeichen') }), cb]));
+      });
+      bewBox.appendChild(reihe2);
+    }
+    function bewLaden() {
+      portalRuf({ aktion: 'bewertungsFotos', fall_id: f.id }).then(function (j) {
+        if (!j || !j.ok || !j.fotos || !j.fotos.length) return;
+        bewFotos = j.fotos.map(function (p) { return { name: p.name, pfad: p.pfad, kennzeichen: p.kennzeichen, an: false, datei: null, url: '' }; });
+        // Vorauswahl: ein Übersichtsfoto und ein Detailfoto ohne Kennzeichen, sonst zwei Detailfotos
+        var frei = bewFotos.filter(function (p) { return p.kennzeichen === false; });
+        var u = frei.filter(function (p) { return /^(Uebersicht|Übersicht)/i.test(p.name); })[0], d = frei.filter(function (p) { return /^Detail/i.test(p.name); });
+        (u ? [u, d[0]] : d.slice(0, 2)).forEach(function (p) { if (p) p.an = true; });
+        bewZeichne(); bewZaehlen();
+        return Promise.all(bewFotos.map(function (p) {
+          return db.storage.from('faelle').download(p.pfad).then(function (x) {
+            if (x.error) return;
+            try { p.datei = new File([x.data], 'Schaden ' + p.name.replace(/\.[a-z]+$/i, '') + '.jpg', { type: 'image/jpeg' }); } catch (e) { p.datei = x.data; }
+            p.url = URL.createObjectURL(x.data);
+          });
+        })).then(function () { bewZeichne(); knoepfe(); });
+      }).catch(function () {});
+    }
     function zeichne() {
       liste.textContent = '';
       if (!docs.length) liste.appendChild(el('p', { cls: 'small muted', text: 'Noch keine Unterlagen abgelegt. Sag mir „Gutachten fertig“, dann lege ich sie aus Dynarex hier ab, oder füg die PDFs selbst hinzu.' }));
@@ -394,11 +439,13 @@
       } else {
         reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
           gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
+          bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); });
           window.open(waMit(f, feld.value), '_blank', 'noopener');
           meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die PDFs liegen im Download-Ordner: bitte in den Chat ziehen.';
         } } }));
         reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
           gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
+          bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); });
           location.href = 'mailto:?subject=' + encodeURIComponent(gaBetreff(f, du)) + '&body=' + encodeURIComponent(feld.value);
           meldung.className = 'small okmsg'; meldung.textContent = 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.';
         } } }));
@@ -441,7 +488,8 @@
         .catch(function (e) { meldung.className = 'small err'; meldung.textContent = 'Ablegen hat nicht geklappt: ' + (e && e.message ? e.message : ''); });
     });
     box.aktualisiere = knoepfe;
-    lade();
+    box.insertBefore(bewBox, reihe);
+    lade(); bewLaden();
     return box;
   }
 
