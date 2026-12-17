@@ -675,12 +675,15 @@
     var y = H - 215;
     d1.drawText(du ? 'Deine Unterlagen' : 'Ihre Unterlagen', { x: M, y: y, size: 30, font: fett, color: dunkel }); y -= 34;
     d1.drawText('zum Unfallschaden', { x: M, y: y, size: 30, font: fett, color: dunkel }); y -= 22;
-    d1.drawRectangle({ x: M, y: y, width: 60, height: 3, color: gold }); y -= 40;
-    [['Name', name], ['Kennzeichen', kennz], ['Erstellt am', new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })]].forEach(function (z) {
+    var h = (f.daten && f.daten.halter) || null;
+    d1.drawRectangle({ x: M, y: y, width: 60, height: 3, color: gold }); y -= h && h.name ? 30 : 40;     // aus dem Fahrzeugschein gelesen, damit der Anwalt den Fall sofort zuordnen kann
+    var personen = h && h.name ? (h.firma ? [['Firma', pdfText(h.name)]] : [['Nachname', pdfText(h.name)], ['Vorname', pdfText(h.vorname || '')]]) : [['Name', name]];
+    personen.concat([['Kennzeichen', kennz], ['Erstellt am', new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })]]).forEach(function (z) {
       if (!z[1]) return;
       d1.drawText(z[0], { x: M, y: y, size: 10.5, font: normal, color: grau }); d1.drawText(z[1], { x: M + 110, y: y, size: 13, font: fett, color: dunkel }); y -= 26;
+      if (h && h.name && (z[0] === 'Vorname' || z[0] === 'Firma')) { d1.drawText('Fahrzeughalter laut Fahrzeugschein', { x: M + 110, y: y + 12, size: 8.5, font: normal, color: grau }); y -= 4; }
     });
-    y -= 22; d1.drawText('In dieser Mappe', { x: M, y: y, size: 13, font: fett, color: dunkel }); y -= 26;
+    y -= h && h.name ? 10 : 22; d1.drawText('In dieser Mappe', { x: M, y: y, size: 13, font: fett, color: dunkel }); y -= 26;
     var inhalt = [];
     pdfs.forEach(function (d) { inhalt.push(d.art === 'vollmacht_pdf' ? 'Vollmacht für den Rechtsanwalt' : 'Fragebogen mit Auftrag'); });
     if (schein.length) inhalt.push('Fahrzeugschein');
@@ -756,7 +759,9 @@
       if (textDa) textDa(kundenNachricht(f, arten, anredeDu(f)));
       var zipK = new window.JSZip(), dirK = zipK.folder(kundenDatei(f)), fuerKunde = [];
       if (besText(f)) dir.file('Unterlagen/Besonderheiten.txt', besText(f));
-      var kette = Promise.resolve();
+      // Vor- und Nachname des Halters aus dem Fahrzeugschein holen (einmal gelesen, danach gemerkt)
+      var kette = (f.daten && f.daten.halter && f.daten.halter.name) ? Promise.resolve() :
+        portalRuf({ aktion: 'halter', fall_id: f.id }).then(function (j) { if (j && j.halter) { f.daten = f.daten || {}; f.daten.halter = j.halter; } }, function () {});
       r.data.forEach(function (d) {
         kette = kette.then(function () { return db.storage.from('faelle').download(d.pfad); }).then(function (x) {
           if (x.error) throw x.error;
