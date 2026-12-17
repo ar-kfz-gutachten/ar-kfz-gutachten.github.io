@@ -128,13 +128,27 @@
     }
   }
 
+  // Für die Unterschriftszeile nur den Ort (ohne Straße und PLZ) und so klein, dass er nicht in das Datum läuft
+  function nurOrt(t) {
+    t = String(t || '').trim();
+    var m = /\b\d{5}\s+([^,]+)/.exec(t); if (m) return m[1].trim();
+    var teile = t.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    return teile.length ? teile[teile.length - 1].replace(/^\d{4,5}\s+/, '') : '';
+  }
+  function ortSchreiben(doc, d, x, y, breite, groesse) {
+    var o = nurOrt(d.standort), g = groesse;
+    while (g > 6.5 && doc.getTextWidth(o) * 1 > breite) { g -= 0.5; doc.setFontSize(g); }
+    if (doc.getTextWidth(o) > breite) o = doc.splitTextToSize(o, breite)[0];
+    doc.text(o, x, y); doc.setFontSize(groesse);
+  }
+
   function signature(doc, d, y, sig, ortLabel) {
     var lineY = y + 22;
     if (sig) {
       try { doc.addImage(sig, 'PNG', ML + 98, y - 0.5, 55, 22); } catch (e) { /* ohne Bild weiter */ }
     }
     setFont(doc, 'normal', 10.5, INK);
-    doc.text(d.standort || '', ML + 1, lineY - 1.5);
+    ortSchreiben(doc, d, ML + 1, lineY - 1.5, 46, 10.5);
     doc.text(d.datumText || '', ML + 56, lineY - 1.5);
     doc.setDrawColor(INK[0], INK[1], INK[2]);
     doc.setLineWidth(0.3);
@@ -364,7 +378,7 @@
       try { doc.addImage(d.sigVollmacht, 'PNG', L + 86, y - 1, 51, 20.4); } catch (e) { /* ohne Bild weiter */ }
     }
     setFont(doc, 'normal', S, INK);
-    doc.text(d.standort || '', L + 1, lineY - 1.5);
+    ortSchreiben(doc, d, L + 1, lineY - 1.5, 39, S);
     doc.text(d.datumText || '', L + 43, lineY - 1.5);
     doc.setLineWidth(0.3);
     doc.line(L, lineY, L + 36, lineY);
