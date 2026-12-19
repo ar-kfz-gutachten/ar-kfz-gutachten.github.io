@@ -65,6 +65,57 @@
   .bew-foto img { width: 108px; height: 80px; object-fit: cover; border-radius: 4px; background: #f2f2f2; }
   .bew-foto input { width: auto; margin: 0; }
   .bew-kz { opacity: .6; }
+  /* Büro-Aufbau Dez. 2026: Übersicht "Zu tun" + ein Fall mit "Nächster Schritt" */
+  main { max-width:760px; }
+  .dash { background:#17181b; color:#fff; border-radius:16px; padding:18px 18px 16px; margin:0 0 14px; display:flex; flex-direction:column; gap:14px; }
+  .dash .datum { font-size:14px; color:#b9bcc2; }
+  .dash h1 { font-family:Inter, system-ui, sans-serif; font-size:27px; font-weight:700; letter-spacing:-.02em; margin:2px 0 0; color:#fff; }
+  .kacheln { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .kachel { background:#24262b; border:1px solid #24262b; color:#fff; border-radius:12px; padding:10px 12px; min-height:74px; text-align:left; display:flex; flex-direction:column; align-items:flex-start; gap:2px; font-weight:400; }
+  .kachel b { font-size:23px; line-height:1.1; } .kachel span { font-size:12.5px; color:#c9ccd1; line-height:1.3; }
+  .kachel:hover { border-color:#3f4249; }
+  .suche { width:100%; min-height:48px; font:inherit; font-size:16px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:#fff; margin:0 0 10px; }
+  .reiter { display:flex; gap:8px; overflow-x:auto; margin:0 0 12px; padding-bottom:2px; }
+  .reiter button { flex:none; min-height:40px; border-radius:99px; border:1px solid #d9d9d5; background:#fff; font-weight:500; font-size:14.5px; padding:0 15px; }
+  .reiter button[aria-pressed="true"] { background:#17181b; border-color:#17181b; color:#fff; font-weight:600; }
+  .zeilen { display:flex; flex-direction:column; gap:10px; }
+  a.zeile { display:flex; flex-direction:column; gap:10px; text-decoration:none; color:var(--ink); background:#fff; border:1px solid #e6e6e2; border-radius:14px; padding:14px 14px 12px; }
+  a.zeile:hover { border-color:#c9cbc5; } a.zeile:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .zeile .oben { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .zeile .name { font-size:17px; font-weight:600; } .zeile .unter { font-size:14px; color:#5f6166; }
+  .pille { flex:none; font-size:12.5px; font-weight:600; padding:4px 10px; border-radius:99px; background:#efefec; color:#55575c; white-space:nowrap; }
+  .pille.gruen { background:#e5f2ec; color:#1f7a55; } .pille.gelb { background:#fbf1de; color:#7a4f08; } .pille.rot { background:#f6e1de; color:#a3281f; }
+  .balken { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:4px; }
+  .balken i { height:4px; border-radius:2px; background:#e3e4e0; } .balken i.an { background:#1f7a55; }
+  .zeile .weiter { display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:600; color:#1f7a55; }
+  .leer { text-align:center; color:var(--muted); padding:28px 10px; }
+  .neu-leiste { position:sticky; bottom:0; padding:14px 0 18px; background:linear-gradient(rgba(250,250,250,0), var(--bg) 35%); }
+  button.gruen, a.gruen { background:#1f7a55; border-color:#1f7a55; color:#fff; }
+  .neu-leiste button { width:100%; min-height:54px; border-radius:12px; font-size:17px; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .fallkopf { background:#17181b; color:#fff; border-radius:16px; padding:12px 14px 16px; margin:0 0 12px; display:flex; flex-direction:column; gap:12px; }
+  .fallkopf .nav { display:flex; justify-content:space-between; align-items:center; }
+  .fallkopf .nav a, .fallkopf .nav button { min-height:44px; border-radius:99px; border:1px solid #3a3b40; background:transparent; color:#fff; padding:0 14px; display:inline-flex; align-items:center; gap:6px; text-decoration:none; font:500 15px Inter, system-ui, sans-serif; }
+  .fallkopf h1 { font-family:Inter, system-ui, sans-serif; font-size:26px; font-weight:700; color:#fff; margin:0; }
+  .fallkopf .plate { color:var(--ink); }
+  .fallkopf .zeile2 { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:14px; color:#c9ccd1; }
+  .schritte { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:4px; }
+  .schritte li { display:flex; flex-direction:column; gap:6px; font-size:11.5px; line-height:1.25; color:#8d9096; }
+  .schritte li i { height:4px; border-radius:2px; background:#3a3b40; } .schritte li.an { color:#e6e8ea; } .schritte li.an i { background:#2f9a6c; }
+  .menue { background:#fff; color:var(--ink); border-radius:12px; padding:6px; display:grid; gap:2px; }
+  .menue button, .menue a { min-height:46px; border:0; border-radius:8px; background:none; text-align:left; font:500 16px Inter, system-ui, sans-serif; color:var(--ink); padding:0 12px; display:flex; align-items:center; text-decoration:none; }
+  .menue button:hover, .menue a:hover { background:#f2f2ef; } .menue .danger { color:var(--error); }
+  .naechst { border-color:#e6e6e2; border-radius:14px; }
+  .naechst .marke { font-size:12.5px; font-weight:600; letter-spacing:.08em; color:#1f7a55; margin:0 0 4px; }
+  .naechst h2 { font-size:19px; margin:0 0 6px; } .naechst .row > button.gruen, .naechst .row > a.gruen { min-height:52px; }
+  .bereiche { padding:4px 16px; border-radius:14px; }
+  .bereich { border-bottom:1px solid #eeeeea; } .bereich:last-child { border-bottom:0; }
+  .bereich > button { width:100%; min-height:60px; border:0; border-radius:0; background:none; display:flex; align-items:center; gap:12px; padding:6px 0; text-align:left; font-weight:400; }
+  .bereich .nr { flex:none; width:36px; height:36px; border-radius:10px; background:#f0f1ee; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#1f7a55; }
+  .bereich .tx { flex:1; display:flex; flex-direction:column; min-width:0; } .bereich .tx b { font-size:16px; font-weight:600; } .bereich .tx span { font-size:13.5px; color:#5f6166; }
+  .bereich .pfeil { transition:transform .15s; } .bereich > button[aria-expanded="true"] .pfeil { transform:rotate(90deg); }
+  .bereich .inhalt { padding:0 0 14px; }
+  .kontakt .row a { flex:1; justify-content:center; }
+  .fakten { font-size:14px; color:#6b6d72; margin:4px 4px 14px; }
 </style>
 </head>
 <body>
@@ -102,19 +153,19 @@
   </section>
 
   <section id="buero" hidden>
-    <h1>Fälle</h1>
-    <p class="muted">Neuen Fall anlegen, Link an den Kunden schicken, Paket abholen.</p>
-    <form class="card" id="neuForm">
+    <form class="card" id="neuForm" hidden>
       <h2>Neuer Fall</h2>
       <label for="notiz">Name oder Stichwort (nur für dich)</label>
       <input type="text" id="notiz" maxlength="80" placeholder="z. B. Müller, Golf, Auffahrunfall">
       <label for="handy">Handynummer des Kunden (freiwillig, für WhatsApp)</label>
       <input type="text" id="handy" inputmode="tel" maxlength="30" placeholder="0171 2345678">
-      <div class="row"><button class="primary" type="submit" id="neuBtn">Fall anlegen und Link erzeugen</button></div>
+      <div class="row"><button class="primary" type="submit" id="neuBtn">Fall anlegen und Link erzeugen</button>
+        <button type="button" id="neuAbbruch">Abbrechen</button></div>
       <p class="err" id="neuErr" role="alert" hidden></p>
     </form>
     <div id="liste" aria-live="polite"></div>
-    <div class="card">
+    <div class="neu-leiste" id="neuLeiste"><button type="button" class="gruen" id="neuFall"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"></path></svg> Neuer Fall</button></div>
+    <div class="card" id="mailKarte">
       <h2>Benachrichtigung</h2>
       <p class="small muted">Bei jedem Eingang bekommst du eine E-Mail an info@ar-kfz-gutachten.de.</p>
       <div class="row"><button type="button" id="mailtest">Test-Mail senden</button></div>
@@ -371,6 +422,12 @@
         .then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
     });
   }
+  // Merkt, dass das Gutachten beim Kunden ist (Fall wandert in "Fertig")
+  function anKundeGesendet(f) {
+    var g = {}; Object.keys(f.gutachten || {}).forEach(function (k) { g[k] = f.gutachten[k]; });
+    g.an_kunde = new Date().toISOString(); f.gutachten = g;
+    db.from('faelle').update({ gutachten: g }).eq('id', f.id).then(function () {}, function () {});
+  }
   function gaUnterlagen(f, feld, waAlt, nachrichtNeu) {
     var box = el('div', { cls: 'versand' }), liste = el('div', { cls: 'ga-liste' }), meldung = el('p', { cls: 'small', role: 'status' });
     var reihe = el('div', { cls: 'row' }), docs = [];
@@ -438,7 +495,7 @@
     }
     function sende(was, ersatz) {
       var w = navigator.canShare(was) ? was : ersatz && navigator.canShare(ersatz) ? ersatz : { files: dateien() };
-      navigator.share(w).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Gutachten an den Kunden geteilt.'; })
+      navigator.share(w).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Gutachten an den Kunden geteilt.'; anKundeGesendet(f); })
         .catch(function (e) { if (!e || e.name !== 'AbortError') { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt. Bitte noch einmal tippen.'; } });
     }
     function knoepfe() {
@@ -460,13 +517,13 @@
           gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
           bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); });
           window.open(waMit(f, feld.value), '_blank', 'noopener');
-          meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die PDFs liegen im Download-Ordner: bitte in den Chat ziehen.';
+          meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die PDFs liegen im Download-Ordner: bitte in den Chat ziehen.'; anKundeGesendet(f);
         } } }));
         reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
           gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
           bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); });
           location.href = 'mailto:?subject=' + encodeURIComponent(gaBetreff(f, du)) + '&body=' + encodeURIComponent(feld.value);
-          meldung.className = 'small okmsg'; meldung.textContent = 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.';
+          meldung.className = 'small okmsg'; meldung.textContent = 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.'; anKundeGesendet(f);
         } } }));
       }
       reihe.appendChild(hinzu);
@@ -550,80 +607,177 @@
     return !!document.querySelector('#liste .versand, #liste .neufotos') || Object.keys(besOffen).some(function (k) { return besOffen[k]; }) || Object.keys(gaOffen).some(function (k) { return gaOffen[k]; }) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
   }
 
+  /* ---------- Stand eines Falls: Reiter, Status, Fortschritt und nächster Schritt ---------- */
+  function stand(f) {
+    var g = f.gutachten || {}, zu = f.status === 'abgeschlossen' || f.status === 'widerrufen';
+    var ohneAnwalt = f.ohne_anwalt === 'true' && !!f.fragebogen_am;
+    var schritte = [!!(f.geoeffnet_am || f.fragebogen_am), !!f.fragebogen_am, !!f.fotos_am, !!g.versand, !!g.an_kunde];
+    function s(reiter, pille, farbe, naechst, aktion, text) { return { reiter: reiter, pille: pille, farbe: farbe, naechst: naechst, aktion: aktion, text: text || '', schritte: schritte, zu: zu, ohneAnwalt: ohneAnwalt }; }
+    if (zu) return s('archiv', f.status === 'widerrufen' ? 'Widerrufen' : 'Abgeschlossen', '', '', '');
+    if (g.an_kunde) return s('fertig', 'An Kunden gesendet', 'gruen', 'Fall abschließen', 'abschliessen', 'Das Gutachten ist beim Kunden. Wenn nichts mehr offen ist, schließ den Fall ab.');
+    if (g.versand) return s('tun', 'Gutachten fertig', 'gruen', 'Gutachten an Kunden senden', 'gutachten', 'Dynarex hat es ' + (g.versand.am ? 'am ' + new Date(g.versand.am).toLocaleDateString('de-DE') + ' ' : '') + 'an ' + (g.versand.an || 'den Anwalt') + ' geschickt. Nachricht und Unterlagen liegen bereit.');
+    if (f.fotos_am) return s('tun', 'Unterlagen da', 'gelb', 'Gutachten erstellen', 'paket', 'Fragebogen und Fotos sind da. Sichere das Paket für Dynarex und schick dem Kunden seine Unterlagen.');
+    if (ohneAnwalt) return s('warten', 'Vollmacht fehlt', 'rot', 'Vollmacht-Link senden', 'vollmacht', 'Der Kunde wollte zuerst ohne Rechtsanwalt. Schick ihm den Link, damit er die Vollmacht unterschreibt.');
+    if (f.fragebogen_am) return s('warten', 'Fotos fehlen', '', 'An die Fotos erinnern', 'link', 'Der Fragebogen ist da, die Fotos fehlen noch. Schick den Link noch einmal oder lade die Fotos selbst hoch.');
+    if (f.geoeffnet_am) return s('warten', 'Link geöffnet', '', 'Kunden erinnern', 'link', 'Der Kunde hat den Link geöffnet, aber noch nicht abgeschickt.');
+    return s('warten', 'Link noch nicht geöffnet', '', 'Link an Kunden senden', 'link', 'Schick dem Kunden den Link für Fragebogen, Unterschrift und Fotos.');
+  }
+  var SCHRITTE = ['Link', 'Angaben', 'Fotos', 'Gutachten', 'Kunde'];
+  var reiter = 'tun', suche = '', aufBereich = {};
+  function fallIdAusAdresse() { var m = /fall=([A-Za-z0-9-]{1,64})/.exec(location.hash); return m ? m[1] : null; }
+  function oeffneFall(id) { location.hash = 'fall=' + id; }
+  function svgPfeil(farbe) { var x = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); x.setAttribute('width', '16'); x.setAttribute('height', '16'); x.setAttribute('viewBox', '0 0 24 24'); x.setAttribute('aria-hidden', 'true'); x.setAttribute('class', 'pfeil'); x.innerHTML = '<path d="M9 6l6 6-6 6" fill="none" stroke="' + (farbe || '#8a8c91') + '" stroke-width="2"/>'; return x; }
+
   function zeichne() {
+    var id = fallIdAusAdresse(), f = id && faelle.filter(function (x) { return x.id === id; })[0];
+    $('neuLeiste').hidden = !!f; $('mailKarte').hidden = !!f;
+    if (f) zeichneFall(f); else zeichneListe();
+  }
+
+  function zeichneListe() {
     var box = $('liste'); box.textContent = '';
-    if (!faelle.length) { box.appendChild(el('p', { cls: 'muted', text: 'Noch kein Fall angelegt.' })); return; }
-    faelle.forEach(function (f) {
-      var s = STATUS[f.status] || [f.status, ''];
-      var titel = f.kunde_name || f.notiz || 'Ohne Namen';
-      var info = el('p', { cls: 'small muted', text: 'Angelegt ' + datum(f.angelegt_am) + (f.fragebogen_am ? ' · Fragebogen ' + datum(f.fragebogen_am) : '') + (f.fotos_am ? ' · Fotos ' + datum(f.fotos_am) : '') });
-      var vorMin = f.aktiv_am ? Math.max(0, Math.round((Date.now() - new Date(f.aktiv_am).getTime()) / 60000)) : null;
-      var wann = vorMin == null ? '' : vorMin < 1 ? 'gerade eben' : vorMin < 60 ? 'vor ' + vorMin + ' Min.' : vorMin < 1440 ? 'vor ' + Math.round(vorMin / 60) + ' Std.' : 'am ' + datum(f.aktiv_am);
-      var stand = el('p', { cls: 'small', text: !f.geoeffnet_am ? 'Link noch nicht geöffnet' : 'Link geöffnet ' + datum(f.geoeffnet_am) + (f.schritt ? ' · zuletzt: ' + f.schritt : '') + (wann ? ' · aktiv ' + wann : '') });
-      var ohneAnwalt = f.ohne_anwalt === 'true' && !!f.fragebogen_am;
-      var meldung = el('p', { cls: 'small', role: 'status' });
-      var aktionen = el('div', { cls: 'row' });
-      var zu = f.status === 'abgeschlossen' || f.status === 'widerrufen';
-      if (!zu) aktionen.appendChild(el('button', { type: 'button', text: offen[f.id] ? 'Links ausblenden' : 'Links zeigen', on: { click: function () { offen[f.id] = !offen[f.id]; zeichne(); } } }));
-      if (!zu && !f.fotos_am) aktionen.appendChild(el('a', { cls: 'btnlink', href: kundenLink(f) + '#fotos', target: '_blank', rel: 'noopener', text: 'Fotos selbst hochladen' }));
-      if (f.fragebogen_am || f.fotos_am) aktionen.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Paket laden (ZIP)', on: { click: function () { paket(f, this, meldung); } } }));
-      if (f.fotos_am && !zu) aktionen.appendChild(el('button', { type: 'button', text: 'Neue Fotos anfordern', on: { click: function () { neueFotos(f, this, meldung); } } }));
-      if (!zu && (f.fragebogen_am || f.fotos_am)) aktionen.appendChild(el('button', { type: 'button', text: 'Abschließen', on: { click: function () { abschliessen(f, meldung); } } }));
-      var besBox = el('div', { cls: 'bes' }); besBox.hidden = !besOffen[f.id];
-      var besKnopf = el('button', { type: 'button', text: besKnopfText(f), on: { click: function () {
-        besOffen[f.id] = !besOffen[f.id]; besBox.hidden = !besOffen[f.id];
-        if (besOffen[f.id]) besFuelle(f, besBox, besKnopf);
-      } } });
-      aktionen.appendChild(besKnopf);
-      if (besOffen[f.id]) besFuelle(f, besBox, besKnopf);
-      var gaBox = el('div', { cls: 'ga' }); gaBox.hidden = !gaOffen[f.id];
-      var gaBereit = !!(f.gutachten && f.gutachten.versand);      // Dynarex hat das Gutachten verschickt, die Unterlagen liegen bereit
-      if (f.fragebogen_am || f.fotos_am || gaBereit) aktionen.appendChild(el('button', { type: 'button', cls: gaBereit ? 'primary' : '', text: gaBereit ? 'Gutachten fertig: an Kunden senden' : 'Gutachten fertig', on: { click: function () {
-        gaOffen[f.id] = !gaOffen[f.id]; gaBox.hidden = !gaOffen[f.id];
-        if (gaOffen[f.id]) gaFuelle(f, gaBox);
-      } } }));
-      if (gaOffen[f.id]) gaFuelle(f, gaBox);
-      var loesch = el('button', { type: 'button', cls: 'danger', text: 'Löschen', on: { click: function () {
-        if (loesch.dataset.sicher) { loeschen(f, loesch, meldung); return; }
-        loesch.dataset.sicher = '1'; loesch.textContent = 'Wirklich endgültig löschen?';
-        setTimeout(function () { delete loesch.dataset.sicher; loesch.textContent = 'Löschen'; }, 5000);
-      } } });
-      aktionen.appendChild(loesch);
-      var karte = el('div', { cls: 'card fall' }, [
-        el('div', { cls: 'kopf' }, [el('strong', { text: titel }), f.kennzeichen ? el('span', { cls: 'plate', text: f.kennzeichen }) : null, el('span', { cls: 'chip ' + s[1], text: s[0] }), ohneAnwalt ? el('span', { cls: 'chip wr', text: 'Ohne Rechtsanwalt, Vollmacht fehlt' }) : null]),
-        info, zu ? null : stand
-      ]);
-      if (ohneAnwalt && !zu) {
-        var vl = kundenLink(f) + '#vollmacht', vb;
-        var va = el('a', { cls: 'btnlink', href: waMit(f, vollmachtNachricht(f, anredeDu(f))), target: '_blank', rel: 'noopener', text: 'Vollmacht-Link per WhatsApp' });
-        karte.appendChild(el('div', { cls: 'row' }, [vb = el('button', { type: 'button', text: 'Vollmacht-Link kopieren', on: { click: function () { kopiere(vl, vb); } } }), va]));
-        karte.appendChild(anredeSchalter(f, function (d) { va.href = waMit(f, vollmachtNachricht(f, d)); }));
-      }
-      if (offen[f.id] && !zu) {
-        var k = kundenLink(f), m = k + '#fotos', kb, mb, tb;
-        var wa = el('a', { cls: 'btnlink', href: waLink(f), target: '_blank', rel: 'noopener', text: 'Per WhatsApp senden' });
-        var vorschau = el('p', { cls: 'small muted vorschau', text: einladung(f, anredeDu(f)) });
-        karte.appendChild(el('p', { cls: 'small', text: 'Link für den Kunden (Fragebogen, Unterschrift, Fotos):' }));
-        karte.appendChild(el('div', { cls: 'link', text: k }));
-        karte.appendChild(anredeSchalter(f, function (d) { wa.href = waLink(f); vorschau.textContent = einladung(f, d); }));
-        karte.appendChild(el('div', { cls: 'row' }, [
-          wa,
-          tb = el('button', { type: 'button', text: 'Nachricht mit Link kopieren', on: { click: function () { kopiere(einladung(f, anredeDu(f)), tb); } } }),
-          kb = el('button', { type: 'button', text: 'Kunden-Link kopieren', on: { click: function () { kopiere(k, kb); } } }),
-        ]));
-        karte.appendChild(vorschau);
-        var ab;
-        karte.appendChild(el('p', { cls: 'small', text: 'Für deinen Mitarbeiter vor Ort:' }));
-        karte.appendChild(el('div', { cls: 'row' }, [
-          el('a', { cls: 'btnlink', href: 'https://wa.me/?text=' + encodeURIComponent(aufnahmeText(f)), target: '_blank', rel: 'noopener', text: 'Komplette Aufnahme per WhatsApp an Mitarbeiter' }),
-          ab = el('button', { type: 'button', text: 'Aufnahme-Link kopieren', on: { click: function () { kopiere(aufnahmeText(f), ab); } } }),
-          mb = el('button', { type: 'button', text: 'Nur Fotos: Link kopieren', on: { click: function () { kopiere(mitarbeiterText(f), mb); } } }),
-          el('a', { cls: 'btnlink', href: 'https://wa.me/?text=' + encodeURIComponent(mitarbeiterText(f)), target: '_blank', rel: 'noopener', text: 'Nur Fotos per WhatsApp an Mitarbeiter' })
-        ]));
-      }
-      karte.appendChild(aktionen); karte.appendChild(meldung); karte.appendChild(besBox); karte.appendChild(gaBox);
-      box.appendChild(karte);
+    var mit = faelle.map(function (f) { return { f: f, s: stand(f) }; });
+    var zahl = function (r, a) { return mit.filter(function (x) { return x.s.reiter === r && (!a || x.s.aktion === a); }).length; };
+    var tun = zahl('tun'), heute = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    function kachel(n, text, r) { return el('button', { type: 'button', cls: 'kachel', 'aria-pressed': String(reiter === r), on: { click: function () { reiter = r; zeichne(); } } }, [el('b', { text: String(n) }), el('span', { text: text })]); }
+    box.appendChild(el('div', { cls: 'dash' }, [
+      el('div', {}, [el('div', { cls: 'datum', text: heute }), el('h1', { text: tun === 0 ? 'Alles erledigt' : tun === 1 ? '1 Ding zu tun' : tun + ' Dinge zu tun' })]),
+      el('div', { cls: 'kacheln' }, [kachel(zahl('tun', 'gutachten'), 'Gutachten an Kunden senden', 'tun'), kachel(zahl('tun', 'paket'), 'Gutachten erstellen', 'tun'), kachel(zahl('warten'), 'Warten auf Kunden', 'warten')])
+    ]));
+    var feld = el('input', { type: 'search', cls: 'suche', placeholder: 'Name oder Kennzeichen suchen', 'aria-label': 'Fälle durchsuchen' }); feld.value = suche;
+    feld.addEventListener('input', function () { suche = feld.value; zeichneZeilen(); });
+    box.appendChild(feld);
+    var leiste = el('div', { cls: 'reiter', role: 'group', 'aria-label': 'Fälle filtern' });
+    [['tun', 'Zu tun'], ['warten', 'Warten'], ['fertig', 'Fertig'], ['archiv', 'Archiv']].forEach(function (r) {
+      leiste.appendChild(el('button', { type: 'button', 'aria-pressed': String(reiter === r[0]), text: r[1] + ' · ' + zahl(r[0]), on: { click: function () { reiter = r[0]; zeichne(); } } }));
     });
+    box.appendChild(leiste);
+    var zeilen = el('div', { cls: 'zeilen' }); box.appendChild(zeilen);
+    function zeichneZeilen() {
+      zeilen.textContent = '';
+      var q = suche.trim().toLowerCase().replace(/\s+/g, '');
+      var liste = mit.filter(function (x) {
+        if (q) return ((x.f.kunde_name || '') + (x.f.notiz || '') + (x.f.kennzeichen || '')).toLowerCase().replace(/\s+/g, '').indexOf(q) > -1;
+        return x.s.reiter === reiter;
+      });
+      if (!faelle.length) { zeilen.appendChild(el('p', { cls: 'leer', text: 'Noch kein Fall angelegt. Tipp unten auf „Neuer Fall“.' })); return; }
+      if (!liste.length) { zeilen.appendChild(el('p', { cls: 'leer', text: q ? 'Kein Fall gefunden.' : reiter === 'tun' ? 'Gerade gibt es nichts zu tun.' : 'Hier ist gerade kein Fall.' })); return; }
+      liste.forEach(function (x) {
+        var f = x.f, s = x.s, b = el('div', { cls: 'balken', 'aria-hidden': 'true' });
+        s.schritte.forEach(function (an) { b.appendChild(el('i', { cls: an ? 'an' : '' })); });
+        var unter = [f.kennzeichen, f.kunde_name && f.notiz && f.notiz !== f.kunde_name ? f.notiz : ''].filter(Boolean).join(' · ') || 'Noch keine Angaben';
+        zeilen.appendChild(el('a', { cls: 'zeile', href: '#fall=' + f.id }, [
+          el('div', { cls: 'oben' }, [el('div', {}, [el('div', { cls: 'name', text: f.kunde_name || f.notiz || 'Ohne Namen' }), el('div', { cls: 'unter', text: unter })]), el('span', { cls: 'pille ' + s.farbe, text: s.pille })]),
+          b,
+          el('div', { cls: 'weiter' }, [el('span', { text: s.naechst || 'Ansehen' }), svgPfeil('#8a8c91')])
+        ]));
+      });
+    }
+    zeichneZeilen();
+  }
+
+  function zeichneFall(f) {
+    var box = $('liste'); box.textContent = '';
+    var s = stand(f), zu = s.zu, meldung = el('p', { cls: 'small', role: 'status' });
+    var titel = f.kunde_name || f.notiz || 'Ohne Namen';
+    // Kopf: zurück, Menü, Name, Kennzeichen, Fortschritt
+    var menue = el('div', { cls: 'menue', role: 'menu' }); menue.hidden = true;
+    var menueKnopf = el('button', { type: 'button', 'aria-label': 'Weitere Aktionen', 'aria-expanded': 'false', text: '···', on: { click: function () { menue.hidden = !menue.hidden; menueKnopf.setAttribute('aria-expanded', String(!menue.hidden)); } } });
+    var schritte = el('ol', { cls: 'schritte' });
+    s.schritte.forEach(function (an, i) { schritte.appendChild(el('li', { cls: an ? 'an' : '' }, [el('i'), el('span', { text: SCHRITTE[i] })])); });
+    box.appendChild(el('div', { cls: 'fallkopf' }, [
+      el('div', { cls: 'nav' }, [el('a', { href: '#', text: '‹ Alle Fälle', on: { click: function (e) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); zeichne(); window.scrollTo(0, 0); } } }), menueKnopf]),
+      menue,
+      el('h1', { text: titel }),
+      el('div', { cls: 'zeile2' }, [f.kennzeichen ? el('span', { cls: 'plate', text: f.kennzeichen }) : null, el('span', { cls: 'pille ' + s.farbe, text: s.pille })]),
+      schritte
+    ]));
+    // Menü: Seltenes
+    if (!zu && !f.fotos_am) menue.appendChild(el('a', { href: kundenLink(f) + '#fotos', target: '_blank', rel: 'noopener', role: 'menuitem', text: 'Fotos selbst hochladen' }));
+    if (f.fotos_am && !zu) menue.appendChild(el('button', { type: 'button', role: 'menuitem', text: 'Neue Fotos anfordern', on: { click: function () { menue.hidden = true; neueFotos(f, this, meldung); } } }));
+    if (!zu && (f.fragebogen_am || f.fotos_am)) menue.appendChild(el('button', { type: 'button', role: 'menuitem', text: 'Abschließen', on: { click: function () { menue.hidden = true; abschliessen(f, meldung); } } }));
+    var loesch = el('button', { type: 'button', role: 'menuitem', cls: 'danger', text: 'Löschen', on: { click: function () {
+      if (loesch.dataset.sicher) { loeschen(f, loesch, meldung); return; }
+      loesch.dataset.sicher = '1'; loesch.textContent = 'Wirklich endgültig löschen?';
+      setTimeout(function () { delete loesch.dataset.sicher; loesch.textContent = 'Löschen'; }, 5000);
+    } } });
+    menue.appendChild(loesch);
+
+    // Bausteine (werden je nach Stand vorne oder in den Bereichen gezeigt)
+    function linkTeil() {
+      var k = kundenLink(f), kb, tb, d = el('div');
+      var wa = el('a', { cls: 'btnlink gruen', href: waLink(f), target: '_blank', rel: 'noopener', text: 'Per WhatsApp senden' });
+      var vorschau = el('p', { cls: 'small muted vorschau', text: einladung(f, anredeDu(f)) });
+      d.appendChild(anredeSchalter(f, function (du) { wa.href = waLink(f); vorschau.textContent = einladung(f, du); }));
+      d.appendChild(el('div', { cls: 'row' }, [wa,
+        tb = el('button', { type: 'button', text: 'Nachricht kopieren', on: { click: function () { kopiere(einladung(f, anredeDu(f)), tb); } } }),
+        kb = el('button', { type: 'button', text: 'Nur Link kopieren', on: { click: function () { kopiere(k, kb); } } })]));
+      d.appendChild(vorschau);
+      return d;
+    }
+    function vollmachtTeil() {
+      var vl = kundenLink(f) + '#vollmacht', vb, d = el('div');
+      var va = el('a', { cls: 'btnlink gruen', href: waMit(f, vollmachtNachricht(f, anredeDu(f))), target: '_blank', rel: 'noopener', text: 'Vollmacht-Link per WhatsApp' });
+      d.appendChild(anredeSchalter(f, function (du) { va.href = waMit(f, vollmachtNachricht(f, du)); }));
+      d.appendChild(el('div', { cls: 'row' }, [va, vb = el('button', { type: 'button', text: 'Vollmacht-Link kopieren', on: { click: function () { kopiere(vl, vb); } } })]));
+      return d;
+    }
+    function mitarbeiterTeil() {
+      var ab, mb;
+      return el('div', {}, [
+        el('p', { cls: 'small muted', text: 'Wenn du nicht vor Ort bist: dein Mitarbeiter geht alles mit dem Kunden durch. Die Seite spricht ihn mit „du“ an.' }),
+        el('div', { cls: 'row' }, [
+          el('a', { cls: 'btnlink', href: 'https://wa.me/?text=' + encodeURIComponent(aufnahmeText(f)), target: '_blank', rel: 'noopener', text: 'Komplette Aufnahme per WhatsApp' }),
+          ab = el('button', { type: 'button', text: 'Aufnahme-Link kopieren', on: { click: function () { kopiere(aufnahmeText(f), ab); } } })]),
+        el('div', { cls: 'row' }, [
+          el('a', { cls: 'btnlink', href: 'https://wa.me/?text=' + encodeURIComponent(mitarbeiterText(f)), target: '_blank', rel: 'noopener', text: 'Nur Fotos per WhatsApp' }),
+          mb = el('button', { type: 'button', text: 'Nur Fotos: Link kopieren', on: { click: function () { kopiere(mitarbeiterText(f), mb); } } })])
+      ]);
+    }
+    var gaBox = el('div', { cls: 'ga' }), besBox = el('div', { cls: 'bes' });
+    function paketKnopf(text, gruen) { return el('button', { type: 'button', cls: gruen ? 'gruen' : '', text: text, on: { click: function () { paket(f, this, meldung); } } }); }
+
+    // Nächster Schritt
+    if (!zu) {
+      var karte = el('div', { cls: 'card naechst' }, [el('p', { cls: 'marke', text: 'NÄCHSTER SCHRITT' }), el('h2', { text: s.naechst }), el('p', { cls: 'small muted', text: s.text })]);
+      if (s.aktion === 'link') karte.appendChild(linkTeil());
+      else if (s.aktion === 'vollmacht') karte.appendChild(vollmachtTeil());
+      else if (s.aktion === 'paket') karte.appendChild(el('div', { cls: 'row' }, [paketKnopf('Paket sichern und Kunden-Mappe', true)]));
+      else if (s.aktion === 'gutachten') { gaOffen[f.id] = true; karte.appendChild(gaBox); }
+      else if (s.aktion === 'abschliessen') karte.appendChild(el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'gruen', text: 'Abschließen', on: { click: function () { abschliessen(f, meldung); } } })]));
+      karte.appendChild(meldung);
+      box.appendChild(karte);
+    } else box.appendChild(el('div', { cls: 'card' }, [el('p', { cls: 'small muted', text: 'Dieser Fall ist ' + (f.status === 'widerrufen' ? 'widerrufen' : 'abgeschlossen') + '. Die Unterlagen kannst du weiter abholen.' }), meldung]));
+
+    // Bereiche zum Aufklappen
+    var liste = el('div', { cls: 'card bereiche' }), nr = 0;
+    function bereich(titelB, info, inhalt, aufBeiStart, beimOeffnen) {
+      nr++;
+      var schl = f.id + ':' + titelB; aufBeiStart = aufBeiStart || !!aufBereich[schl];     // bleibt beim Auffrischen offen
+      var innen = el('div', { cls: 'inhalt' }); innen.hidden = !aufBeiStart;
+      var knopf = el('button', { type: 'button', 'aria-expanded': String(!!aufBeiStart), on: { click: function () {
+        innen.hidden = !innen.hidden; knopf.setAttribute('aria-expanded', String(!innen.hidden)); aufBereich[schl] = !innen.hidden;
+        if (!innen.hidden && beimOeffnen) beimOeffnen(innen);
+      } } }, [el('span', { cls: 'nr', text: (nr < 10 ? '0' : '') + nr }), el('span', { cls: 'tx' }, [el('b', { text: titelB }), el('span', { text: info })]), svgPfeil()]);
+      if (inhalt) innen.appendChild(inhalt);
+      liste.appendChild(el('div', { cls: 'bereich' }, [knopf, innen]));
+      if (aufBeiStart && beimOeffnen) beimOeffnen(innen);
+    }
+    if (!zu && s.aktion !== 'link') bereich('Kunden-Link und Nachricht', f.fragebogen_am ? 'Link noch einmal schicken' : 'Fragebogen, Unterschrift, Fotos', linkTeil());
+    if (f.fragebogen_am || f.fotos_am) bereich('Unterlagen und Unfallmappe', 'Paket für Dynarex, Mappe ansehen und senden', s.aktion === 'paket' ? el('p', { cls: 'small muted', text: 'Oben unter „Nächster Schritt“.' }) : el('div', { cls: 'row' }, [paketKnopf('Paket sichern und Kunden-Mappe')]));
+    if ((f.fragebogen_am || f.fotos_am || (f.gutachten && f.gutachten.versand)) && s.aktion !== 'gutachten') bereich('Gutachten fertig', f.gutachten && f.gutachten.rep ? 'Beträge eingetragen' : 'Beträge eintragen, Nachricht und PDF senden', gaBox, !!gaOffen[f.id], function () { gaOffen[f.id] = true; if (!gaBox.childNodes.length) gaFuelle(f, gaBox); });
+    bereich('Besonderheiten', (f.besonderheiten || []).length ? (f.besonderheiten.length === 1 ? '1 Notiz' : f.besonderheiten.length + ' Notizen') : 'Notizen zum Fall', besBox, !!besOffen[f.id], function () { besOffen[f.id] = true; besFuelle(f, besBox, { set textContent(t) {} }); });
+    if (!zu) bereich('Für Mitarbeiter vor Ort', 'Aufnahme oder nur Fotos', mitarbeiterTeil());
+    box.appendChild(liste);
+    if (s.aktion === 'gutachten') gaFuelle(f, gaBox);
+
+    // Kontakt und Fakten
+    var nummer = f.notiz_handy || f.kunde_telefon || '';
+    if (nummer) box.appendChild(el('div', { cls: 'card kontakt' }, [el('h2', { text: 'Kontakt' }), el('p', { cls: 'small muted', text: nummer + ' · Anrede: ' + (anredeDu(f) ? 'Du' : 'Sie') }),
+      el('div', { cls: 'row' }, [el('a', { cls: 'btnlink', href: 'https://wa.me/' + waNummer(nummer), target: '_blank', rel: 'noopener', text: 'WhatsApp' }), el('a', { cls: 'btnlink', href: 'tel:' + nummer.replace(/[^\d+]/g, ''), text: 'Anrufen' })])]));
+    var vorMin = f.aktiv_am ? Math.max(0, Math.round((Date.now() - new Date(f.aktiv_am).getTime()) / 60000)) : null;
+    var wann = vorMin == null ? '' : vorMin < 1 ? 'gerade eben' : vorMin < 60 ? 'vor ' + vorMin + ' Min.' : vorMin < 1440 ? 'vor ' + Math.round(vorMin / 60) + ' Std.' : 'am ' + datum(f.aktiv_am);
+    box.appendChild(el('p', { cls: 'fakten', text: 'Angelegt ' + datum(f.angelegt_am) + (f.fragebogen_am ? ' · Fragebogen ' + datum(f.fragebogen_am) : '') + (f.fotos_am ? ' · Fotos ' + datum(f.fotos_am) : '') + (f.geoeffnet_am ? ' · Link geöffnet ' + datum(f.geoeffnet_am) : ' · Link noch nicht geöffnet') + (f.schritt && !f.fotos_am ? ' · zuletzt: ' + f.schritt : '') + (wann ? ' · aktiv ' + wann : '') }));
   }
 
   function lade() {
@@ -960,6 +1114,7 @@
       return db.from('faelle').delete().eq('id', f.id);
     }).then(function (x) {
       if (x.error) throw x.error;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}     // zurück zur Übersicht
       return lade();
     }).catch(function (e) { knopf.disabled = false; meldung.className = 'small err'; meldung.textContent = 'Löschen hat nicht geklappt. ' + (e && e.message ? e.message : ''); });
   }
@@ -971,10 +1126,15 @@
     db.from('faelle').insert({ notiz: (notiz || 'Ohne Namen') + (handy ? ' | Handy: ' + handy : '') }).select('id').single().then(function (r) {
       $('neuBtn').disabled = false;
       if (r.error) { $('neuErr').hidden = false; $('neuErr').textContent = 'Der Fall konnte nicht angelegt werden. ' + r.error.message; return; }
-      offen[r.data.id] = true; $('notiz').value = ''; $('handy').value = '';
+      $('notiz').value = ''; $('handy').value = ''; $('neuForm').hidden = true;
+      location.hash = 'fall=' + r.data.id;     // gleich den neuen Fall öffnen: dort steht der Link zum Senden
       lade();
     });
   });
+  $('neuFall').addEventListener('click', function () { $('neuForm').hidden = false; $('neuLeiste').hidden = true; window.scrollTo(0, 0); $('notiz').focus(); });
+  $('neuAbbruch').addEventListener('click', function () { $('neuForm').hidden = true; $('neuLeiste').hidden = false; });
+  window.addEventListener('hashchange', function () { if (!$('buero').hidden) { zeichne(); window.scrollTo(0, 0); } });
+  window.addEventListener('popstate', function () { if (!$('buero').hidden) zeichne(); });
   $('mailtest').addEventListener('click', function () {
     var b = this; b.disabled = true; $('mailInfo').className = 'small'; $('mailInfo').textContent = 'Test-Mail wird gesendet …';
     db.auth.getSession().then(function (s) {
