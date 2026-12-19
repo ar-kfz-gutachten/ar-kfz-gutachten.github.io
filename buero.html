@@ -616,7 +616,7 @@
     if (zu) return s('archiv', f.status === 'widerrufen' ? 'Widerrufen' : 'Abgeschlossen', '', '', '');
     if (g.an_kunde) return s('fertig', 'An Kunden gesendet', 'gruen', 'Fall abschließen', 'abschliessen', 'Das Gutachten ist beim Kunden. Wenn nichts mehr offen ist, schließ den Fall ab.');
     if (g.versand) return s('tun', 'Gutachten fertig', 'gruen', 'Gutachten an Kunden senden', 'gutachten', 'Dynarex hat es ' + (g.versand.am ? 'am ' + new Date(g.versand.am).toLocaleDateString('de-DE') + ' ' : '') + 'an ' + (g.versand.an || 'den Anwalt') + ' geschickt. Nachricht und Unterlagen liegen bereit.');
-    if (f.fotos_am) return s('tun', 'Unterlagen da', 'gelb', 'Gutachten erstellen', 'paket', 'Fragebogen und Fotos sind da. Sichere das Paket für Dynarex und schick dem Kunden seine Unterlagen.');
+    if (f.fotos_am) return s('tun', 'Fotos da', 'gelb', 'Gutachten erstellen', 'paket', 'Fragebogen und Fotos sind da. Sichere das Paket für Dynarex und schick dem Kunden seine Unterlagen.');
     if (ohneAnwalt) return s('warten', 'Vollmacht fehlt', 'rot', 'Vollmacht-Link senden', 'vollmacht', 'Der Kunde wollte zuerst ohne Rechtsanwalt. Schick ihm den Link, damit er die Vollmacht unterschreibt.');
     if (f.fragebogen_am) return s('warten', 'Fotos fehlen', '', 'An die Fotos erinnern', 'link', 'Der Fragebogen ist da, die Fotos fehlen noch. Schick den Link noch einmal oder lade die Fotos selbst hoch.');
     if (f.geoeffnet_am) return s('warten', 'Link geöffnet', '', 'Kunden erinnern', 'link', 'Der Kunde hat den Link geöffnet, aber noch nicht abgeschickt.');
@@ -743,7 +743,11 @@
       if (s.aktion === 'link') karte.appendChild(linkTeil());
       else if (s.aktion === 'vollmacht') karte.appendChild(vollmachtTeil());
       else if (s.aktion === 'paket') karte.appendChild(el('div', { cls: 'row' }, [paketKnopf('Paket sichern und Kunden-Mappe', true)]));
-      else if (s.aktion === 'gutachten') { gaOffen[f.id] = true; karte.appendChild(gaBox); }
+      else if (s.aktion === 'gutachten') {
+        gaOffen[f.id] = true; karte.appendChild(gaBox);
+        // Gutachten auf anderem Weg geschickt (z. B. direkt per WhatsApp): nur vermerken, es wird nichts gesendet
+        karte.appendChild(el('div', { cls: 'row' }, [el('button', { type: 'button', text: 'Schon auf anderem Weg geschickt', on: { click: function () { anKundeGesendet(f); gaOffen[f.id] = false; zeichne(); } } })]));
+      }
       else if (s.aktion === 'abschliessen') karte.appendChild(el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'gruen', text: 'Abschließen', on: { click: function () { abschliessen(f, meldung); } } })]));
       karte.appendChild(meldung);
       box.appendChild(karte);
