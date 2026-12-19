@@ -38,7 +38,7 @@
 
   /* ---------- Übertragungs-Anzeige ---------- */
   var veil = null;
-  function zeige(titel, text, knopf, beiKlick, anteil) {
+  function zeige(titel, text, knopf, beiKlick, anteil, zweit) {
     if (!veil) {
       var st = document.createElement('style');
       st.textContent = '.lv{position:fixed;inset:0;z-index:999;background:#f2efe9;display:flex;align-items:center;justify-content:center;padding:24px}' +
@@ -47,10 +47,11 @@
         '.lv p{font-size:19px;line-height:1.5;margin:0 0 18px;color:#5d5a55}' +
         '.lv .bal{height:10px;border-radius:5px;background:#e3ddd1;overflow:hidden;margin:0 0 18px}.lv .bal i{display:block;height:100%;background:#17181b;width:0;transition:width .3s}' +
         '.lv button{font:600 20px Inter,system-ui,sans-serif;min-height:60px;width:100%;border:0;border-radius:8px;background:#17181b;color:#fff;padding:0 20px}' +
+        '.lv button.zweit{margin-top:10px;background:#fff;color:#17181b;border:1px solid #17181b}.lv button[hidden]{display:none}' +
         'body.live .preview{display:none!important}body.live #view-kunde .forhim #restart,body.live #view-kunde .forhim #dlNote{display:none}';
       document.head.appendChild(st);
       veil = document.createElement('div'); veil.className = 'lv'; veil.setAttribute('role', 'alert');
-      veil.innerHTML = '<div class="in"><h1></h1><p></p><div class="bal"><i></i></div><button type="button"></button></div>';
+      veil.innerHTML = '<div class="in"><h1></h1><p></p><div class="bal"><i></i></div><button type="button"></button><button type="button" class="zweit"></button></div>';
       document.body.appendChild(veil);
     }
     veil.hidden = false;
@@ -58,45 +59,65 @@
     veil.querySelector('p').textContent = text || '';
     var bal = veil.querySelector('.bal'); bal.hidden = anteil == null; if (anteil != null) bal.firstChild.style.width = Math.round(anteil * 100) + '%';
     var b = veil.querySelector('button'); b.hidden = !knopf; b.textContent = knopf || ''; b.onclick = beiKlick || null;
+    var z = veil.querySelector('button.zweit'); z.hidden = !zweit; z.textContent = zweit ? zweit[0] : ''; z.onclick = zweit ? zweit[1] : null;
   }
   function weg() { if (veil) veil.hidden = true; }
 
-  /* Lädt alle Dateien hoch und meldet danach den Abschluss. Läuft so lange, bis es geklappt hat. */
+  /* Lädt alle Dateien hoch und meldet danach den Abschluss. Klappt eine einzelne Datei nicht, laufen die anderen weiter;
+     am Ende steht, welche Fotos fehlen. Schon übertragene Dateien bleiben erhalten, ein neuer Versuch schickt nur die fehlenden. */
   function sende(dateien, abschluss, titel) {
     return new Promise(function (fertig) {
       var hochgeladen = {};   // name -> Eintrag vom Server
+      function einmal(ziel, d, versuch) {     // eine Datei, bis zu 3 Versuche
+        return ladeHoch(ziel, d.blob).catch(function (e) {
+          if (versuch >= 3) throw e;
+          return new Promise(function (r) { setTimeout(r, 1200 * versuch); }).then(function () { return einmal(ziel, d, versuch + 1); });
+        });
+      }
+      function abschliessen(liste) {
+        return abschluss(liste).then(function (a) { if (!a.ok) throw new Error(a.fehler || 'abschluss'); weg(); fertig(a); });
+      }
       function lauf() {
         zeige(titel, 'Bitte lassen Sie diese Seite geöffnet.', '', null, 0.02);
         var offen = dateien.filter(function (d) { return !hochgeladen[d.name]; });
         var teile = []; for (var i = 0; i < offen.length; i += 20) teile.push(offen.slice(i, i + 20));
-        var kette = Promise.resolve();
+        var kette = Promise.resolve(), fehlerServer = null;
         teile.forEach(function (teil) {
           kette = kette.then(function () {
             return ruf({ aktion: 'upload', dateien: teil.map(function (d) { return { art: d.art, name: d.name }; }) }).then(function (a) {
               if (!a.ok) throw new Error(a.fehler || 'upload');
               var k = Promise.resolve();
               a.dateien.forEach(function (ziel, idx) {
-                k = k.then(function () { return ladeHoch(ziel, teil[idx].blob); }).then(function () {
+                k = k.then(function () { return einmal(ziel, teil[idx], 1); }).then(function () {
                   hochgeladen[teil[idx].name] = { art: ziel.art, name: ziel.name, pfad: ziel.pfad, pruefung: teil[idx].pruefung || null };
                   var n = Object.keys(hochgeladen).length;
                   zeige(titel, n + ' von ' + dateien.length + ' übertragen. Bitte lassen Sie diese Seite geöffnet.', '', null, n / (dateien.length + 1));
-                });
+                }, function () { /* diese Datei fehlt, die anderen laufen weiter */ });
               });
               return k;
-            });
+            }).catch(function (e) { fehlerServer = e; });     // dieser Teil fehlt, der nächste läuft weiter
           });
         });
         kette.then(function () {
-          return abschluss(dateien.map(function (d) { return hochgeladen[d.name]; }));
-        }).then(function (a) {
-          if (!a.ok) throw new Error(a.fehler || 'abschluss');
-          weg(); fertig(a);
-        }).catch(function (e) {
+          var fehlen = dateien.filter(function (d) { return !hochgeladen[d.name]; });
+          if (fehlerServer && /abgeschlossen/.test(String(fehlerServer.message))) throw fehlerServer;
+          if (!fehlen.length) return abschliessen(dateien.map(function (d) { return hochgeladen[d.name]; }));
+          var nurFotos = fehlen.every(function (d) { return !/_pdf$/.test(d.art); });   // Unterschriebenes darf nie fehlen
+          var namen = fehlen.map(function (d) { return d.name.replace(/\.[a-z]+$/i, '').replace(/^\d+\s+/, ''); });
+          zeige(fehlen.length === 1 ? '1 Foto konnte nicht übertragen werden' : fehlen.length + ' Dateien konnten nicht übertragen werden',
+            (dateien.length - fehlen.length) + ' von ' + dateien.length + ' sind angekommen und bleiben gespeichert. Es fehlt: ' + namen.slice(0, 8).join(', ') + (namen.length > 8 ? ' und ' + (namen.length - 8) + ' weitere' : '') + '. Bitte prüfen Sie Ihr Internet und versuchen Sie es noch einmal.',
+            'Noch einmal versuchen', lauf, null,
+            nurFotos ? [fehlen.length === 1 ? 'Ohne dieses Foto abschließen' : 'Ohne diese Fotos abschließen', function () {
+              zeige(titel, 'Einen Moment bitte …', '', null, 0.95);
+              abschliessen(dateien.map(function (d) { return hochgeladen[d.name]; }).filter(Boolean)).catch(fehler);
+            }] : null);
+        }).catch(fehler);
+        function fehler(e) {
           var abgeschlossen = /abgeschlossen/.test(String(e && e.message));
           zeige(abgeschlossen ? 'Dieser Vorgang ist abgeschlossen' : 'Das hat noch nicht geklappt',
             abgeschlossen ? 'Bitte rufen Sie uns an: 0173 8522037.' : 'Ihre Angaben sind nicht verloren. Bitte prüfen Sie Ihr Internet und tippen Sie auf den Knopf.',
             abgeschlossen ? '' : 'Noch einmal versuchen', lauf, null);
-        });
+        }
       }
       lauf();
     });
