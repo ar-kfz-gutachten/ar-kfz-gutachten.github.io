@@ -155,6 +155,21 @@
   }
   function kundenLink(f) { return BASIS + '?f=' + f.token; }
   function waNummer(n) { var d = String(n || '').replace(/\D/g, ''); if (!d) return ''; if (d.indexOf('00') === 0) return d.slice(2); if (d.charAt(0) === '0') return '49' + d.slice(1); return d; }
+  /* Anrede mit Namen: Vor- und Nachname kommen aus dem Fahrzeugschein (Halter), sonst aus dem Fragebogen ("Vor- und Nachname").
+     Du-Form: "Hallo Ramona,"  Sie-Form: "Guten Tag Frau Pfaff," (Frau/Herr nur, wenn der Vorname eindeutig ist, sonst Vor- und Nachname). */
+  function person(f) {
+    var h = f.daten && f.daten.halter;
+    if (h && h.name && !h.firma && h.vorname) return { vor: String(h.vorname).trim().split(/\s+/)[0], nach: String(h.name).trim(), anrede: h.anrede === 'Frau' || h.anrede === 'Herr' ? h.anrede : '' };
+    var t = String((f.daten && f.daten.name) || '').trim().split(/\s+/).filter(Boolean);
+    if (t.length >= 2) return { vor: t[0], nach: t[t.length - 1], anrede: '' };
+    return null;
+  }
+  function begruessung(f, du) {
+    var p = person(f), alt = f.kunde_name ? ' ' + f.kunde_name : '';
+    if (du) return 'Hallo' + (p ? ' ' + p.vor : alt) + ',';
+    if (p && p.anrede) return 'Guten Tag ' + p.anrede + ' ' + p.nach + ',';
+    return 'Guten Tag' + (p ? ' ' + p.vor + ' ' + p.nach : alt) + ',';
+  }
   function einladung(f, du) {
     return (du ? 'Hallo, herzlichen Dank für deine Kontaktaufnahme. Hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Anbei erhältst du einen Link. Dort kannst du deine Angaben machen, unterschreiben und die Fotos hochladen:'
       : 'Guten Tag, herzlichen Dank für Ihre Kontaktaufnahme. Hier ist Abdi Rashid vom Kfz-Sachverständigenbüro. Anbei erhalten Sie einen Link. Dort können Sie Ihre Angaben machen, unterschreiben und die Fotos hochladen:') + '\n' + kundenLink(f);
@@ -267,8 +282,7 @@
     var anwalt = !mitAnwalt(f) ? '' : (du
       ? '⚖️ Dein Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. In etwa 4 Wochen kannst du dort anrufen und fragen, wie weit dein Schaden ist: '
       : '⚖️ Ihr Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. In etwa 4 Wochen können Sie dort anrufen und fragen, wie weit Ihr Schaden ist: ') + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr) oder per E-Mail an ' + ANWALT.mail + '.';
-    var name = f.kunde_name ? ' ' + f.kunde_name : '';
-    return [du ? 'Hallo' + name + ',' : 'Guten Tag' + name + ',',
+    return [begruessung(f, du),
       du ? 'dein Gutachten ist fertig. Du bekommst es zusammen mit dieser Nachricht.' : 'Ihr Gutachten ist fertig. Sie bekommen es zusammen mit dieser Nachricht.',
       '💶 ' + (du ? 'Nach dem Gutachten bekommst du ungefähr ' : 'Nach dem Gutachten bekommen Sie ungefähr ') + euro(b) + ' ausgezahlt (' + woraus + ').',
       heft, anwalt,
@@ -286,6 +300,7 @@
     if (!g.scheckheft) g.scheckheft = f.scheckheft === 'ja' || f.scheckheft === 'nein' ? f.scheckheft : 'unbekannt';
     var warte = null, unterlagen = null, status = el('p', { cls: 'small', role: 'status' });
     var feld = el('textarea', { rows: '14', 'aria-label': 'Nachricht an den Kunden zum fertigen Gutachten' });
+    feld.addEventListener('input', function () { feld.dataset.geaendert = '1'; });
     function sichern() {      // Zahlen im Fall merken (auch für das andere Gerät), kurz nach der letzten Eingabe
       clearTimeout(warte);
       warte = setTimeout(function () { db.from('faelle').update({ gutachten: g }).eq('id', f.id).then(function (u) { if (!u.error) f.gutachten = g; }); }, 900);
@@ -331,6 +346,10 @@
     box.appendChild(anredeSchalter(f, function () { neu(); }));
     box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [kopierK, wa])); box.appendChild(status);
     zeigeFelder(); neu();
+    // Für die Anrede ("Hallo Ramona," / "Guten Tag Frau Pfaff,") den Namen aus dem Fahrzeugschein holen, falls noch nicht gelesen
+    if (!(f.daten && f.daten.halter && f.daten.halter.name)) portalRuf({ aktion: 'halter', fall_id: f.id }).then(function (j) {
+      if (j && j.halter) { f.daten = f.daten || {}; f.daten.halter = j.halter; if (!feld.dataset.geaendert) neu(); }
+    }, function () {});
     unterlagen = gaUnterlagen(f, feld, wa, neu); box.appendChild(unterlagen);
     feld.addEventListener('input', function () { unterlagen.aktualisiere(); });
   }
@@ -495,8 +514,8 @@
 
   /* ---------- Neue Fotos anfordern (z. B. zu dunkel). Alte Fotos bleiben in einem Unterordner, werden aber nicht mehr verwendet. ---------- */
   function neueFotosText(f, du) {
-    return (du ? 'Hallo' + (f.kunde_name ? ' ' + f.kunde_name : '') + ', vielen Dank für deine Fotos. Leider sind sie zu dunkel, so kann ich den Schaden nicht beurteilen. Bitte mach die Fotos noch einmal bei Tageslicht, ohne Blitz. Über diesen Link geht es direkt zu den Fotos, deine anderen Angaben bleiben gespeichert:'
-      : 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ', vielen Dank für Ihre Fotos. Leider sind sie zu dunkel, so kann ich den Schaden nicht beurteilen. Bitte machen Sie die Fotos noch einmal bei Tageslicht, ohne Blitz. Über diesen Link geht es direkt zu den Fotos, Ihre anderen Angaben bleiben gespeichert:') + '\n' + kundenLink(f);
+    return (du ? begruessung(f, true) + ' vielen Dank für deine Fotos. Leider sind sie zu dunkel, so kann ich den Schaden nicht beurteilen. Bitte mach die Fotos noch einmal bei Tageslicht, ohne Blitz. Über diesen Link geht es direkt zu den Fotos, deine anderen Angaben bleiben gespeichert:'
+      : begruessung(f, false) + ' vielen Dank für Ihre Fotos. Leider sind sie zu dunkel, so kann ich den Schaden nicht beurteilen. Bitte machen Sie die Fotos noch einmal bei Tageslicht, ohne Blitz. Über diesen Link geht es direkt zu den Fotos, Ihre anderen Angaben bleiben gespeichert:') + '\n' + kundenLink(f);
   }
   function neueFotos(f, knopf, meldung) {
     if (!knopf.dataset.sicher) {
@@ -649,13 +668,13 @@
       (du ? 'So lange musst du nichts tun. Geht es um Schmerzensgeld? Dann ruf ihn bitte gleich an.' : 'So lange müssen Sie nichts tun. Geht es um Schmerzensgeld? Dann rufen Sie ihn bitte gleich an.') + '\n\n' : '';
     var wichtig = 'Wichtig: Das ist noch nicht das Gutachten. Wir arbeiten bereits daran, es ist in Kürze fertig.\n\n';
     var gruss = 'Abdi Rashid\nA. R.-KFZ-Sachverständiger';
-    if (du) return 'Hallo' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
+    if (du) return begruessung(f, true) + '\n\n' +
       'vielen Dank für dein Vertrauen. Hier sind deine Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an deinem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
       z.join('\n') + '\n\n' +
       'Alles steht in einer Datei, du kannst sie direkt öffnen. Bitte speichere sie, dann hast du alles an einem Ort.\n\n' + wichtig + anwalt +
       'Hast du Fragen? Ruf mich gern an oder schreib mir: 0173 8522037\n\n' +
       'Viele Grüße\n' + gruss;
-    return 'Guten Tag' + (f.kunde_name ? ' ' + f.kunde_name : '') + ',\n\n' +
+    return begruessung(f, false) + '\n\n' +
       'vielen Dank für Ihr Vertrauen. Hier sind Ihre Unterlagen zum Unfallschaden' + (f.kennzeichen ? ' an Ihrem Fahrzeug ' + f.kennzeichen : '') + ':\n\n' +
       z.join('\n') + '\n\n' +
       'Alles steht in einer Datei, Sie können sie direkt öffnen. Bitte speichern Sie sie, dann haben Sie alles an einem Ort.\n\n' + wichtig + anwalt +
