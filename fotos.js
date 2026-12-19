@@ -285,7 +285,8 @@
       'Andere Motive: "innenraum" = Blick in den Innenraum. "tacho" = Kombiinstrument mit Kilometerstand. "rad" = ein einzelnes Rad mit Felge füllt das Bild. "reifen" = Nahaufnahme der Reifenflanke mit der Beschriftung. "detail" = Nahaufnahme eines Fahrzeugteils oder Schadens. Sonst "unklar".\n' +
       'Antworte NUR mit einem JSON-Objekt in genau dieser Form:\n' +
       '{"ansicht":"auto|innenraum|tacho|rad|reifen|detail|unklar","ende":"front|heck|keins","ende_im_bild":"links|rechts|mitte",' +
-      '"ganzes_fahrzeug":true,"personen":false,"scharf":true,"km":"","reifen_marke":"","reifen_groesse":""}\n' +
+      '"ganzes_fahrzeug":true,"personen":false,"gesichter":[],"scharf":true,"km":"","reifen_marke":"","reifen_groesse":""}\n' +
+      'gesichter: für jedes Gesicht eines Menschen, der direkt im Bild ist (keine Spiegelungen, keine Bilder auf Plakaten), ein Rechteck [x1,y1,x2,y2] um Kopf und Gesicht in Promille der Bildbreite und Bildhöhe (0 bis 1000, Ursprung oben links); sonst leere Liste. ' +
       'reifen_marke und reifen_groesse: nur wenn auf der Reifenflanke lesbar, Hersteller mit Profilname (z. B. "Bridgestone Turanza 6") und Größe mit Tragfähigkeit (z. B. "255/40 R21 102Y"), sonst leer. ' +
       'ganzes_fahrzeug: true, wenn das Auto im Wesentlichen ganz zu sehen ist (kleine Anschnitte am Bildrand sind in Ordnung); false nur, wenn ein großer Teil des Autos fehlt. personen: true NUR, wenn ein Mensch selbst direkt im Bild steht, sitzt oder geht und erkennbar ist. ' +
       'Spiegelungen im Lack, in Scheiben oder Spiegeln, Schatten sowie Hand oder Finger des Fotografen zählen NICHT als Person. ' +
@@ -306,7 +307,6 @@
     r = r && typeof r === 'object' ? r : {};
     var seen = seenView(r);
     var km = String(r.km == null ? '' : r.km).replace(/[^0-9]/g, '').slice(0, 7);
-    if (r.personen === true) return { ok: false, text: 'Auf dem Foto steht eine Person im Bild. Bitte ohne Personen aufnehmen. Ihre Spiegelung im Lack ist kein Problem.' };
     if (r.scharf === false) return { ok: false, text: 'Das Foto ist unscharf oder zu dunkel. Bitte noch einmal aufnehmen.' };
     if (s.view === 'rad') {
       if (seen !== 'rad' && seen !== 'reifen') return { ok: false, text: 'Das Rad ist nicht zu erkennen. Bitte ein ganzes Rad mit Felge fotografieren.' };
@@ -338,10 +338,40 @@
     }
     return { ok: true, km: s.view === 'tacho' ? km : '' };
   }
+  /* Gesichter von Personen im Bild unkenntlich machen (verpixeln), bevor das Foto hochgeladen wird.
+     Die KI liefert die Lage nur ungefähr, deshalb wird großzügig um jedes Gesicht herum verpixelt. */
+  function verpixeln(p, boxen, done) {
+    boxen = (Array.isArray(boxen) ? boxen : []).filter(function (b) { return Array.isArray(b) && b.length === 4 && b.every(function (z) { return typeof z === 'number' && isFinite(z); }); }).slice(0, 12);
+    if (!boxen.length) { done(); return; }
+    var img = new Image(), url = URL.createObjectURL(p.blob);
+    img.onload = function () {
+      var W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+      var x = c.getContext('2d'); x.drawImage(img, 0, 0); URL.revokeObjectURL(url);
+      var klein = document.createElement('canvas'), k = klein.getContext('2d');
+      boxen.forEach(function (b) {
+        var x1 = Math.min(b[0], b[2]) / 1000 * W, x2 = Math.max(b[0], b[2]) / 1000 * W, y1 = Math.min(b[1], b[3]) / 1000 * H, y2 = Math.max(b[1], b[3]) / 1000 * H;
+        var bw = Math.max(x2 - x1, W * 0.03), bh = Math.max(y2 - y1, H * 0.03), rand = 0.6;
+        var l = Math.max(0, Math.round(x1 - bw * rand)), o = Math.max(0, Math.round(y1 - bh * rand));
+        var r = Math.min(W, Math.round(x2 + bw * rand)), u = Math.min(H, Math.round(y2 + bh * rand));
+        var w = r - l, h2 = u - o; if (w < 4 || h2 < 4) return;
+        var block = Math.max(10, Math.round(Math.max(w, h2) / 10));
+        klein.width = Math.max(1, Math.round(w / block)); klein.height = Math.max(1, Math.round(h2 / block));
+        k.imageSmoothingEnabled = true; k.drawImage(c, l, o, w, h2, 0, 0, klein.width, klein.height);
+        x.imageSmoothingEnabled = false; x.drawImage(klein, 0, 0, klein.width, klein.height, l, o, w, h2); x.imageSmoothingEnabled = true;
+      });
+      c.toBlob(function (blob) {
+        if (blob) { try { URL.revokeObjectURL(p.url); } catch (e) {} p.blob = blob; p.url = URL.createObjectURL(blob); p.verpixelt = true; }
+        done();
+      }, 'image/jpeg', 0.85);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); done(); };
+    img.src = url;
+  }
   function check(s, p, done) {
     if (!sampler) { done({ ok: true, skipped: true }); return; }
     sampler.json(prompt(s), { images: [p.blob], modelTier: 'quick', cache: false }).then(function (r) {
-      done(judge(s, r));
+      r = r && typeof r === 'object' ? r : {};
+      verpixeln(p, r.gesichter, function () { done(judge(s, r)); });
     }).catch(function (e) {
       var code = e && e.code;
       if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled' || code === 'capability_removed' || code === 'images_unavailable') sampler = null;
@@ -408,13 +438,15 @@
       shrink(f, function (p) {
         sampler.json(prompt(ANY), { images: [p.blob], modelTier: 'quick', cache: false }).then(function (r) {
           r = r && typeof r === 'object' ? r : {};
-          var why = r.personen === true ? 'Person im Bild' : r.scharf === false ? 'unscharf oder zu dunkel' : '';
-          var id = why ? '' : slotFor(r);
-          if (id && zuDunkel(id, p)) p.dunkel = true;
-          if (!id) { st.aside.push({ photo: p, why: why || 'nicht erkannt' }); end(); return; }
-          var s = shotById(id), v = s.extra ? {} : judge(s, r);
-          p.check = 'ok'; if (v.km) p.km = v.km; if (v.tire) p.tire = v.tire;
-          list(id).push(p); end();
+          verpixeln(p, r.gesichter, function () {      // Personen im Bild sind erlaubt, ihre Gesichter werden verpixelt
+            var why = r.scharf === false ? 'unscharf oder zu dunkel' : '';
+            var id = why ? '' : slotFor(r);
+            if (id && zuDunkel(id, p)) p.dunkel = true;
+            if (!id) { st.aside.push({ photo: p, why: why || 'nicht erkannt' }); end(); return; }
+            var s = shotById(id), v = s.extra ? {} : judge(s, r);
+            p.check = 'ok'; if (v.km) p.km = v.km; if (v.tire) p.tire = v.tire;
+            list(id).push(p); end();
+          });
         }).catch(function () { st.aside.push({ photo: p, why: 'konnte nicht geprüft werden' }); end(); });
       }, function () { st.aside.push({ photo: null, why: 'Bild nicht lesbar' }); end(); });
     }
@@ -537,7 +569,7 @@
     root.appendChild(h('div', { cls: 'card' }, [
       h('h2', { text: 'Drei Regeln für jedes Foto' }),
       h('ol', { cls: 'steps-list' }, [
-        h('li', {}, [h('strong', { text: 'Keine Personen im Bild.' }), document.createTextNode(' Ihre eigene Spiegelung im Lack ist kein Problem.')]),
+        h('li', {}, [h('strong', { text: 'Möglichst keine Personen im Bild.' }), document.createTextNode(' Gesichter machen wir automatisch unkenntlich.')]),
         h('li', {}, [h('strong', { text: 'Handy quer halten.' }), document.createTextNode(' So passt das ganze Auto ins Bild.')]),
         h('li', {}, [h('strong', { text: 'Möglichst bei Tageslicht, ohne Blitz.' }), document.createTextNode(' Im Dunkeln ist der Schaden schlecht zu erkennen.')])
       ])
@@ -622,7 +654,7 @@
     }
     if (st.flash) actions.appendChild(h('p', { cls: 'flash', role: 'status', text: '✓ ' + st.flash }));
     if (ph.length < s.max || single) actions.appendChild(picker(s, !ph.length ? 'Foto aufnehmen' : single ? 'Neu aufnehmen' : 'Weiteres Foto aufnehmen'));
-    actions.appendChild(h('p', { cls: 'remind', text: 'Keine Personen im Bild. Spiegelungen sind in Ordnung.' }));
+    actions.appendChild(h('p', { cls: 'remind', text: 'Möglichst keine Personen im Bild. Gesichter machen wir automatisch unkenntlich.' }));
     if (st.err) actions.appendChild(h('p', { cls: 'err', role: 'alert', text: st.err }));
     root.appendChild(card);
 
