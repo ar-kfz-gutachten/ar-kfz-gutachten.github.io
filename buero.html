@@ -860,6 +860,14 @@
           }, function () { meldung.className = 'small err'; meldung.textContent = 'Die Mappe konnte nicht neu erstellt werden. Die Nachricht ist umgestellt, die Mappe hat noch die alte Anrede.'; })
             .then(function () { gesperrt.forEach(function (b) { b.disabled = false; }); anredeZeile.sperre(false); });
         });
+        // Vorschau: die fertige Mappe vor dem Senden selbst ansehen (öffnet sich im Browser, am iPhone in der PDF-Ansicht)
+        var vorschauUrl = null;
+        var vorschauKnopf = alsPdf ? el('button', { type: 'button', text: 'Mappe ansehen', on: { click: function () {
+          try { if (vorschauUrl) URL.revokeObjectURL(vorschauUrl); } catch (e) {}
+          vorschauUrl = URL.createObjectURL(new Blob([bl[1]], { type: 'application/pdf' }));
+          var w = window.open(vorschauUrl, '_blank');
+          if (!w) { var a = document.createElement('a'); a.href = vorschauUrl; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+        } } }) : null;
         var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }), hinweis, anredeZeile, reiheK, feld]);
         function fehler(e) { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bitte noch einmal tippen.'; }
         function sende(was, ersatz) {
@@ -876,6 +884,7 @@
           reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
           // Die Mail-App nimmt den Titel als Betreff und den Text als Nachricht.
           reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: [dateiK], title: betreff, text: feld.value }, { files: [dateiK], title: betreff }); } } }));
+          if (vorschauKnopf) reiheK.appendChild(vorschauKnopf);
           reiheK.appendChild(kopierKnopf);
           meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien).';
           vonSelbstKopiert.then(function (ok) {
@@ -903,6 +912,7 @@
               meldung.className = 'small okmsg'; meldung.textContent = 'Die E-Mail öffnet sich mit Betreff und Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in die E-Mail ziehen.';
             } } }));
           }
+          if (vorschauKnopf) reiheK.appendChild(vorschauKnopf);
           reiheK.appendChild(el('button', { type: 'button', text: alsPdf ? 'Kunden-Mappe laden (PDF)' : 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
           reiheK.appendChild(kopierKnopf);
           meldung.className = 'small okmsg'; meldung.textContent = fertig;
