@@ -116,6 +116,17 @@
   .bereich .inhalt { padding:0 0 14px; }
   .kontakt .row a { flex:1; justify-content:center; }
   .fakten { font-size:14px; color:#6b6d72; margin:4px 4px 14px; }
+  /* Übersicht: Fotos und Unterlagen klein */
+  .uebersicht .gruppe { font-size:13px; font-weight:600; margin:14px 0 8px; color:var(--muted, #6b6b6b); text-transform:uppercase; letter-spacing:.04em; }
+  .uebersicht .gruppe:first-child { margin-top:4px; }
+  .raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px; }
+  .kbild { display:flex; flex-direction:column; gap:4px; text-decoration:none; color:inherit; min-width:0; }
+  .kbild img, .kbild .pdfmarke { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; border:1px solid var(--line, #e2e2e2); background:var(--field, #f4f4f2); display:block; }
+  .kbild .pdfmarke { display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; color:#9a7b4f; }
+  .kbild:hover img, .kbild:hover .pdfmarke { border-color:#9a7b4f; }
+  .kbild .bildname { font-size:12px; line-height:1.3; color:var(--muted, #6b6b6b); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .uebersicht .hochladen { margin-top:14px; }
+  @media (max-width:520px) { .raster { grid-template-columns:repeat(3, 1fr); gap:6px; } }
 </style>
 </head>
 <body>
@@ -509,22 +520,38 @@
         reihe.appendChild(el('p', { cls: 'small err', text: 'Die Nachricht oben ist leer. Bitte erst die Beträge eintragen, dann geht die Nachricht mit dem Gutachten raus.' }));
         reihe.appendChild(hinzu); return;
       }
-      if (kannTeilen) {
+      if (kannTeilen && ios) {
         reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: dateien(), title: feld.value }); } } }));
         reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: dateien(), title: gaBetreff(f, anredeDu(f)), text: feld.value }, { files: dateien(), title: gaBetreff(f, anredeDu(f)) }); } } }));
       } else {
-        reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
-          gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
-          bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); });
-          window.open(waMit(f, feld.value), '_blank', 'noopener');
-          meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die PDFs liegen im Download-Ordner: bitte in den Chat ziehen.'; anKundeGesendet(f);
-        } } }));
-        reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
-          gewaehlt().forEach(function (d) { laden(d.datei, d.name); });
-          bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); });
-          location.href = 'mailto:?subject=' + encodeURIComponent(gaBetreff(f, du)) + '&body=' + encodeURIComponent(feld.value);
-          meldung.className = 'small okmsg'; meldung.textContent = 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.'; anKundeGesendet(f);
-        } } }));
+        // Am Computer: Die PDFs liegen schon im Speicher. Die Nachricht bekommt Links dazu, nichts muss heruntergeladen werden.
+        var gw = gewaehlt(), bf = bewFotos.filter(function (p) { return p.an; }), anhang = null;
+        var waK = el('button', { type: 'button', cls: 'primary', text: 'Link wird vorbereitet …', on: { click: function () {
+          if (anhang == null) {
+            gw.forEach(function (d) { laden(d.datei, d.name); });
+            bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); });
+            window.open(waMit(f, feld.value), '_blank', 'noopener');
+            meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die PDFs liegen im Download-Ordner: bitte in den Chat ziehen.'; anKundeGesendet(f);
+            return;
+          }
+          window.open(waMit(f, feld.value + anhang), '_blank', 'noopener');
+          meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht und den Links zum Gutachten. Nur noch auf Senden tippen.'; anKundeGesendet(f);
+        } } });
+        var mailK = el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
+          if (anhang == null) { gw.forEach(function (d) { laden(d.datei, d.name); }); bewFotos.forEach(function (p) { if (p.an && p.datei) laden(p.datei, p.datei.name || p.name); }); }
+          location.href = 'mailto:?subject=' + encodeURIComponent(gaBetreff(f, du)) + '&body=' + encodeURIComponent(feld.value + (anhang || ''));
+          meldung.className = 'small okmsg'; meldung.textContent = anhang != null ? 'Die Mail ist vorbereitet, mit den Links zum Gutachten.' : 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.'; anKundeGesendet(f);
+        } } });
+        waK.disabled = true; reihe.appendChild(waK); reihe.appendChild(mailK);
+        if (kannTeilen) reihe.appendChild(el('button', { type: 'button', text: 'Als Dateien teilen', on: { click: function () { sende({ files: dateien(), title: feld.value }); } } }));
+        var NAMEN = { ga_gutachten: 'Gutachten', ga_restwert: 'Restwertangebote', ga_rechnung: 'Rechnung' };
+        signiere(gw.map(function (d) { return d.pfad; }).concat(bf.map(function (p) { return p.pfad; })), LINK_TAGE * 86400).then(function (urls) {
+          if (urls.some(function (u) { return !u; })) throw new Error('Link fehlt');
+          var z = ['', '', (du ? '📎 Deine Unterlagen zum Öffnen und Speichern (die Links gelten ' : '📎 Ihre Unterlagen zum Öffnen und Speichern (die Links gelten ') + LINK_TAGE + ' Tage):'];
+          gw.forEach(function (d, i) { z.push((NAMEN[d.art] || kurzName(d.name)) + ': ' + urls[i]); });
+          if (bf.length) { z.push(''); z.push(bf.length === 1 ? '📷 Foto für die Bewertung:' : '📷 Fotos für die Bewertung:'); bf.forEach(function (p, i) { z.push(urls[gw.length + i]); }); }
+          anhang = z.join('\n');
+        }).catch(function () { anhang = null; }).then(function () { waK.disabled = false; waK.textContent = 'Per WhatsApp senden'; });
       }
       reihe.appendChild(hinzu);
     }
@@ -605,6 +632,121 @@
   function beschaeftigt() {      // dann wird die Liste nicht von selbst neu aufgebaut (sonst wären offene Felder und Knöpfe weg)
     var a = document.activeElement;
     return !!document.querySelector('#liste .versand, #liste .neufotos') || (function (id) { return id ? !!(besOffen[id] || gaOffen[id]) : false; })(fallIdAusAdresse()) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
+  }
+
+  /* ---------- Links auf Dateien im Speicher (für Vorschau und zum Verschicken per WhatsApp) ---------- */
+  var urlCache = {};
+  function signiere(pfade, sekunden) {
+    var jetzt = Date.now(), lang = sekunden && sekunden > 3600;
+    var fehlt = pfade.filter(function (p) { var c = urlCache[(lang ? 'L:' : '') + p]; return !c || c.bis < jetzt; });
+    var hol = fehlt.length ? db.storage.from('faelle').createSignedUrls(fehlt, sekunden || 3600).then(function (r) {
+      if (r.error) throw r.error;
+      (r.data || []).forEach(function (x, i) { if (x && x.signedUrl) urlCache[(lang ? 'L:' : '') + (x.path || fehlt[i])] = { url: x.signedUrl, bis: jetzt + (lang ? 7 * 86400000 : 50 * 60000) }; });
+    }) : Promise.resolve();
+    return hol.then(function () { return pfade.map(function (p) { var c = urlCache[(lang ? 'L:' : '') + p]; return c ? c.url : null; }); });
+  }
+  var LINK_TAGE = 90;     // so lange kann der Kunde die Dateien über den Link öffnen
+  function mappeMitLink(t, url, du) {
+    var satz = (du ? 'Alles steht in einer Datei. Hier kannst du sie öffnen und speichern:\n' : 'Alles steht in einer Datei. Hier können Sie sie öffnen und speichern:\n') + url + '\n' +
+      (du ? 'Der Link gilt ' + LINK_TAGE + ' Tage, speichere die Datei also am besten gleich.' : 'Der Link gilt ' + LINK_TAGE + ' Tage, speichern Sie die Datei also am besten gleich.');
+    return /Alles steht in einer Datei[^\n]*(\n[^\n]*https?:\/\/[^\n]*\n[^\n]*)?/.test(t) ? t.replace(/Alles steht in einer Datei[^\n]*(\nhttps?:\/\/[^\n]*\n[^\n]*)?/, satz) : t + '\n\n' + satz;
+  }
+  function istBild(n) { return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(n); }
+  function kurzName(n) { return String(n).replace(/\.[a-z0-9]+$/i, '').replace(/^\d+\s+/, '').replace(/Uebersicht/g, 'Übersicht'); }
+
+  /* Fotos vom Büro dazulegen: als JPEG verkleinert, landen bei den Originalfotos (Paket, Mappe, Dynarex) */
+  function alsJpeg(datei) {
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(datei), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function (b) { ok(b); }, 'image/jpeg', 0.88);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+      img.src = url;
+    });
+  }
+  function fotosHochladen(f, liste, meldung) {
+    var d = new Date(), z = function (x) { return (x < 10 ? '0' : '') + x; };
+    var stempel = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + '-' + z(d.getMinutes());
+    var ok = 0, kaputt = [], kette = Promise.resolve();
+    liste.forEach(function (datei, i) {
+      kette = kette.then(function () {
+        meldung.className = 'small'; meldung.textContent = 'Foto ' + (i + 1) + ' von ' + liste.length + ' wird hochgeladen …';
+        return alsJpeg(datei).then(function (blob) {
+          if (!blob) { kaputt.push(datei.name); return; }
+          var name = 'Nachtrag ' + stempel + ' ' + z(i + 1) + '.jpg', pfad = f.id + '/Originalfotos/' + name;
+          function hoch(versuch) {
+            return db.storage.from('faelle').upload(pfad, blob, { contentType: 'image/jpeg', upsert: true }).then(function (r) {
+              if (r.error) throw r.error;
+              return db.from('dateien').insert({ fall_id: f.id, art: 'foto', name: name, pfad: pfad }).then(function (x) { if (x.error && !/duplicate/i.test(x.error.message || '')) throw x.error; });
+            }).catch(function (e) { if (versuch < 2) return hoch(versuch + 1); throw e; });
+          }
+          return hoch(0).then(function () { ok++; }, function () { kaputt.push(datei.name); });
+        });
+      });
+    });
+    return kette.then(function () {
+      if (ok && !f.fotos_am) {
+        var jetzt = new Date().toISOString();
+        return db.from('faelle').update({ fotos_am: jetzt, status: f.fragebogen_am ? 'vollstaendig' : f.status }).eq('id', f.id).then(function () { f.fotos_am = jetzt; });
+      }
+    }).then(function () {
+      var t = ok ? (ok === 1 ? '1 Foto ist dazugekommen.' : ok + ' Fotos sind dazugekommen.') : '';
+      if (kaputt.length) t += (t ? ' ' : '') + 'Nicht geklappt: ' + kaputt.join(', ') + '. Ist es ein HEIC-Foto, bitte vorher als JPEG sichern.';
+      return { ok: ok, text: t, fehler: kaputt.length > 0 };
+    });
+  }
+  function hochladenTeil(f, fertig) {
+    var eingabe = el('input', { type: 'file', accept: 'image/*', multiple: 'multiple', 'aria-label': 'Fotos auswählen' }); eingabe.hidden = true;
+    var m = el('p', { cls: 'small', role: 'status' });
+    var k = el('button', { type: 'button', cls: 'gruen', text: 'Fotos hinzufügen', on: { click: function () { eingabe.click(); } } });
+    eingabe.addEventListener('change', function () {
+      var liste = Array.prototype.slice.call(eingabe.files || []); eingabe.value = '';
+      if (!liste.length) return;
+      k.disabled = true;
+      fotosHochladen(f, liste, m).then(function (e) { k.disabled = false; fertig(e); lade().catch(function () {}); });
+    });
+    return el('div', { cls: 'hochladen' }, [el('div', { cls: 'row' }, [k]), eingabe, m]);
+  }
+  /* Übersicht: alles, was zum Fall da ist, klein zum Durchsehen (antippen öffnet groß) */
+  var uebHinweis = {};
+  function uebersichtFuelle(f, box, hinweis) {
+    if (hinweis) { uebHinweis[f.id] = { h: hinweis, bis: Date.now() + 120000 }; } else if (uebHinweis[f.id] && uebHinweis[f.id].bis > Date.now()) hinweis = uebHinweis[f.id].h;
+    box.textContent = ''; box.appendChild(el('p', { cls: 'small muted', text: 'Wird geladen …' }));
+    db.from('dateien').select('art, name, pfad').eq('fall_id', f.id).order('name').then(function (r) {
+      if (r.error) throw r.error;
+      var ds = r.data.filter(function (d) { return !/_alt$/.test(d.art) && d.art !== 'besichtigung'; });
+      var istFoto = function (d) { return d.art === 'foto' && !/Fahrzeugschein/.test(d.name); };
+      var gruppen = [
+        ['Unterlagen', ds.filter(function (d) { return !/^ga_/.test(d.art) && !istFoto(d); })],
+        ['Fotos', ds.filter(istFoto)],
+        ['Gutachten', ds.filter(function (d) { return /^ga_/.test(d.art); })]
+      ];
+      return signiere(ds.map(function (d) { return d.pfad; })).then(function (urls) {
+        var u = {}; ds.forEach(function (d, i) { u[d.pfad] = urls[i]; });
+        box.textContent = '';
+        if (hinweis && hinweis.text) box.appendChild(el('p', { cls: 'small ' + (hinweis.fehler ? 'err' : 'okmsg'), text: hinweis.text }));
+        if (!ds.length) box.appendChild(el('p', { cls: 'small muted', text: 'Zu diesem Fall liegen noch keine Dateien vor.' }));
+        gruppen.forEach(function (g) {
+          if (!g[1].length) return;
+          box.appendChild(el('h4', { cls: 'gruppe', text: g[0] + ' · ' + g[1].length }));
+          var raster = el('div', { cls: 'raster' });
+          g[1].forEach(function (d) {
+            var a = el('a', { cls: 'kbild', href: u[d.pfad] || '#', target: '_blank', rel: 'noopener', title: d.name });
+            if (istBild(d.name) && u[d.pfad]) a.appendChild(el('img', { src: u[d.pfad], alt: kurzName(d.name), loading: 'lazy', decoding: 'async' }));
+            else a.appendChild(el('span', { cls: 'pdfmarke', text: /\.pdf$/i.test(d.name) ? 'PDF' : 'Datei' }));
+            a.appendChild(el('span', { cls: 'bildname', text: kurzName(d.name) }));
+            raster.appendChild(a);
+          });
+          box.appendChild(raster);
+        });
+        box.appendChild(hochladenTeil(f, function (e) { uebersichtFuelle(f, box, e); }));
+        box.appendChild(el('p', { cls: 'small muted', text: 'Neue Fotos kommen zu den Originalfotos und sind ab dann im Paket und in der Unfallmappe.' }));
+      });
+    }).catch(function (e) { box.textContent = ''; box.appendChild(el('p', { cls: 'small err', text: 'Die Dateien konnten nicht geladen werden. ' + (e && e.message ? e.message : '') })); });
   }
 
   /* ---------- Stand eines Falls: Reiter, Status, Fortschritt und nächster Schritt ---------- */
@@ -773,6 +915,8 @@
     }
     if (!zu && s.ohneAnwalt && s.aktion !== 'vollmacht') bereich('Vollmacht fehlt', 'Kunde wollte zuerst ohne Rechtsanwalt', vollmachtTeil(), true);
     if (!zu && s.aktion !== 'link') bereich('Kunden-Link und Nachricht', f.fragebogen_am ? 'Link noch einmal schicken' : 'Fragebogen, Unterschrift, Fotos', linkTeil());
+    var uebBox = el('div', { cls: 'uebersicht' });
+    bereich('Fotos und Unterlagen ansehen', f.fotos_am || f.fragebogen_am ? 'Alles klein zum Durchsehen, Fotos hinzufügen' : 'Fotos selbst hinzufügen', uebBox, s.aktion === 'paket', function () { uebersichtFuelle(f, uebBox); });
     if (f.fragebogen_am || f.fotos_am) bereich('Unterlagen und Unfallmappe', 'Paket für Dynarex, Mappe ansehen und senden', s.aktion === 'paket' ? el('p', { cls: 'small muted', text: 'Oben unter „Nächster Schritt“.' }) : paketTeil());
     if ((f.fragebogen_am || f.fotos_am || (f.gutachten && f.gutachten.versand)) && s.aktion !== 'gutachten') bereich('Gutachten fertig', f.gutachten && f.gutachten.rep ? 'Beträge eingetragen' : 'Beträge eintragen, Nachricht und PDF senden', gaBox, !!gaOffen[f.id], function () { gaOffen[f.id] = true; if (!gaBox.childNodes.length) gaFuelle(f, gaBox); });
     bereich('Besonderheiten', (f.besonderheiten || []).length ? (f.besonderheiten.length === 1 ? '1 Notiz' : f.besonderheiten.length + ' Notizen') : 'Notizen zum Fall', besBox, !!besOffen[f.id], function () { besOffen[f.id] = true; besFuelle(f, besBox, { set textContent(t) {} }); });
@@ -1029,6 +1173,7 @@
         } } });
         var hinweis = el('p', { cls: 'small muted', text: (alsPdf ? 'Der Kunde bekommt eine einzige PDF-Datei mit allem: Fragebogen, Vollmacht, Fahrzeugschein und Fotos. Deine internen Notizen sind nicht drin.' : 'Der Kunde bekommt ein eigenes Paket ohne deine internen Notizen.') + ' Den Text kannst du vorher ändern.' });
         /* Anrede: Sie oder Du. Die Wahl gilt für Nachricht, Betreff und Deckblatt der Mappe und wird für diesen Fall gemerkt. */
+        var mappeHoch = null;     // lädt die Kunden-Mappe in den Speicher und setzt den Link in die Nachricht (am Computer)
         var anredeZeile = anredeSchalter(f, function (neuDu) {
           du = neuDu; betreff = kundenBetreff(f, du); feld.value = kundenNachricht(f, arten, du);
           try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(feld.value).then(function () { kopierKnopf.textContent = '✓ Nachricht kopiert'; }, function () { kopierKnopf.textContent = 'Nachricht kopieren'; }); } catch (e) { /* dann von Hand kopieren */ }
@@ -1039,6 +1184,7 @@
           kundenMappe(f, fuerKunde, null, du).then(function (b) {
             bl[1] = b; try { dateiK = new File([b], kName, { type: 'application/pdf' }); } catch (e) { /* alte Datei bleibt */ }
             meldung.className = 'small okmsg'; meldung.textContent = 'Nachricht und Mappe stehen jetzt in der ' + (du ? 'Du' : 'Sie') + '-Form.';
+            if (mappeHoch) mappeHoch();
           }, function () { meldung.className = 'small err'; meldung.textContent = 'Die Mappe konnte nicht neu erstellt werden. Die Nachricht ist umgestellt, die Mappe hat noch die alte Anrede.'; })
             .then(function () { gesperrt.forEach(function (b) { b.disabled = false; }); anredeZeile.sperre(false); });
         });
@@ -1077,22 +1223,44 @@
         } else {
           laden(bl[0], zipName);
           var fertig = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
-          if (kannTeilen) {
-            // Browser mit Teilen-Funktion (z. B. Safari am Mac): wie am Handy, die Datei hängt gleich an
-            reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
-            reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: [dateiK], title: betreff, text: feld.value }, { files: [dateiK], title: betreff }); } } }));
-          } else {
-            // Browser ohne Teilen-Funktion: Nachricht fertig öffnen, die Datei wird dazu heruntergeladen und muss nur noch hineingezogen werden
-            reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
-              laden(bl[1], kName);
-              window.open('https://wa.me/' + waNummer(f.notiz_handy || f.kunde_telefon || '') + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
-              meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der fertigen Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in den Chat ziehen.';
-            } } }));
-            reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
-              laden(bl[1], kName);
-              var m = document.createElement('a'); m.href = 'mailto:?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(feld.value); document.body.appendChild(m); m.click(); m.remove();
-              meldung.className = 'small okmsg'; meldung.textContent = 'Die E-Mail öffnet sich mit Betreff und Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in die E-Mail ziehen.';
-            } } }));
+          // Am Computer: Die Mappe kommt in den Speicher, die Nachricht bekommt den Link dazu. Kein Herunterladen und Hineinziehen.
+          var nummer = f.notiz_handy || f.kunde_telefon || '', mappeLink = null;
+          var waK = el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
+            if (mappeLink) {
+              window.open('https://wa.me/' + waNummer(nummer) + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
+              meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht und dem Link zur Mappe. Nur noch auf Senden tippen.';
+              return;
+            }
+            laden(bl[1], kName);
+            window.open('https://wa.me/' + waNummer(nummer) + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
+            meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in den Chat ziehen.';
+          } } });
+          var mailK = el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
+            if (!mappeLink) laden(bl[1], kName);
+            var m = document.createElement('a'); m.href = 'mailto:?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(feld.value); document.body.appendChild(m); m.click(); m.remove();
+            meldung.className = 'small okmsg'; meldung.textContent = mappeLink ? 'Die E-Mail öffnet sich mit Betreff, Nachricht und Link zur Mappe.' : 'Die E-Mail öffnet sich mit Betreff und Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in die E-Mail ziehen.';
+          } } });
+          reiheK.appendChild(waK); reiheK.appendChild(mailK);
+          if (kannTeilen) reiheK.appendChild(el('button', { type: 'button', text: 'Als Datei teilen', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
+          if (alsPdf) {
+            var pfadM = f.id + '/Mappe/' + kName.replace(/\s+-\s+/g, '-').replace(/\s+/g, '-');
+            mappeHoch = function () {
+              mappeLink = null; waK.disabled = mailK.disabled = true; waK.textContent = 'Link wird vorbereitet …';
+              db.storage.from('faelle').upload(pfadM, bl[1], { contentType: 'application/pdf', upsert: true }).then(function (x) {
+                if (x.error) throw x.error;
+                return db.storage.from('faelle').createSignedUrl(pfadM, LINK_TAGE * 86400);
+              }).then(function (x) {
+                if (x.error || !x.data) throw x.error || new Error('kein Link');
+                mappeLink = x.data.signedUrl; feld.value = mappeMitLink(feld.value, mappeLink, du);
+                feld.rows = String(feld.value.split('\n').length + 3);
+                waK.textContent = 'Per WhatsApp senden';
+                try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(feld.value).catch(function () {}); } catch (e) { /* dann über den Knopf kopieren */ }
+              }).catch(function () {
+                waK.textContent = 'Per WhatsApp senden';
+                meldung.className = 'small err'; meldung.textContent = 'Der Link zur Mappe ließ sich nicht anlegen. Beim Senden wird die Datei heruntergeladen, bitte dann in den Chat ziehen.';
+              }).then(function () { waK.disabled = mailK.disabled = false; });
+            };
+            mappeHoch();
           }
           if (vorschauKnopf) reiheK.appendChild(vorschauKnopf);
           reiheK.appendChild(el('button', { type: 'button', text: alsPdf ? 'Kunden-Mappe laden (PDF)' : 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
