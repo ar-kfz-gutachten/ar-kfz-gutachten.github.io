@@ -604,7 +604,7 @@
 
   function beschaeftigt() {      // dann wird die Liste nicht von selbst neu aufgebaut (sonst wären offene Felder und Knöpfe weg)
     var a = document.activeElement;
-    return !!document.querySelector('#liste .versand, #liste .neufotos') || Object.keys(besOffen).some(function (k) { return besOffen[k]; }) || Object.keys(gaOffen).some(function (k) { return gaOffen[k]; }) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
+    return !!document.querySelector('#liste .versand, #liste .neufotos') || (function (id) { return id ? !!(besOffen[id] || gaOffen[id]) : false; })(fallIdAusAdresse()) || !!(a && /^(TEXTAREA|INPUT)$/.test(a.tagName));
   }
 
   /* ---------- Stand eines Falls: Reiter, Status, Fortschritt und nächster Schritt ---------- */
@@ -665,7 +665,9 @@
       liste.forEach(function (x) {
         var f = x.f, s = x.s, b = el('div', { cls: 'balken', 'aria-hidden': 'true' });
         s.schritte.forEach(function (an) { b.appendChild(el('i', { cls: an ? 'an' : '' })); });
-        var unter = [f.kennzeichen, f.kunde_name && f.notiz && f.notiz !== f.kunde_name ? f.notiz : ''].filter(Boolean).join(' · ') || 'Noch keine Angaben';
+        var vm = f.aktiv_am && !f.fotos_am ? Math.max(0, Math.round((Date.now() - new Date(f.aktiv_am).getTime()) / 60000)) : null;
+        var aktiv = vm == null || vm >= 1440 ? '' : 'aktiv ' + (vm < 1 ? 'gerade eben' : vm < 60 ? 'vor ' + vm + ' Min.' : 'vor ' + Math.round(vm / 60) + ' Std.') + (f.schritt ? ' (' + f.schritt + ')' : '');
+        var unter = [f.kennzeichen, f.kunde_name && f.notiz && f.notiz !== f.kunde_name ? f.notiz : '', aktiv, s.ohneAnwalt && s.aktion !== 'vollmacht' && !s.zu ? 'Vollmacht fehlt' : ''].filter(Boolean).join(' · ') || 'Noch keine Angaben';
         zeilen.appendChild(el('a', { cls: 'zeile', href: '#fall=' + f.id }, [
           el('div', { cls: 'oben' }, [el('div', {}, [el('div', { cls: 'name', text: f.kunde_name || f.notiz || 'Ohne Namen' }), el('div', { cls: 'unter', text: unter })]), el('span', { cls: 'pille ' + s.farbe, text: s.pille })]),
           b,
@@ -689,7 +691,7 @@
       el('div', { cls: 'nav' }, [el('a', { href: '#', text: '‹ Alle Fälle', on: { click: function (e) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); zeichne(); window.scrollTo(0, 0); } } }), menueKnopf]),
       menue,
       el('h1', { text: titel }),
-      el('div', { cls: 'zeile2' }, [f.kennzeichen ? el('span', { cls: 'plate', text: f.kennzeichen }) : null, el('span', { cls: 'pille ' + s.farbe, text: s.pille })]),
+      el('div', { cls: 'zeile2' }, [f.kennzeichen ? el('span', { cls: 'plate', text: f.kennzeichen }) : null, el('span', { cls: 'pille ' + s.farbe, text: s.pille }), s.ohneAnwalt && !zu && s.aktion !== 'vollmacht' ? el('span', { cls: 'pille rot', text: 'Vollmacht fehlt' }) : null]),
       schritte
     ]));
     // Menü: Seltenes
@@ -708,6 +710,7 @@
       var k = kundenLink(f), kb, tb, d = el('div');
       var wa = el('a', { cls: 'btnlink gruen', href: waLink(f), target: '_blank', rel: 'noopener', text: 'Per WhatsApp senden' });
       var vorschau = el('p', { cls: 'small muted vorschau', text: einladung(f, anredeDu(f)) });
+      d.appendChild(el('div', { cls: 'link', text: k }));
       d.appendChild(anredeSchalter(f, function (du) { wa.href = waLink(f); vorschau.textContent = einladung(f, du); }));
       d.appendChild(el('div', { cls: 'row' }, [wa,
         tb = el('button', { type: 'button', text: 'Nachricht kopieren', on: { click: function () { kopiere(einladung(f, anredeDu(f)), tb); } } }),
@@ -735,14 +738,15 @@
       ]);
     }
     var gaBox = el('div', { cls: 'ga' }), besBox = el('div', { cls: 'bes' });
-    function paketKnopf(text, gruen) { return el('button', { type: 'button', cls: gruen ? 'gruen' : '', text: text, on: { click: function () { paket(f, this, meldung); } } }); }
+    function paketKnopf(text, gruen, m) { return el('button', { type: 'button', cls: gruen ? 'gruen' : '', text: text, on: { click: function () { paket(f, this, m || meldung); } } }); }
+    function paketTeil() { var m = el('p', { cls: 'small', role: 'status' }); return el('div', {}, [el('div', { cls: 'row' }, [paketKnopf('Paket sichern und Unfallmappe', false, m)]), m]); }
 
     // Nächster Schritt
     if (!zu) {
       var karte = el('div', { cls: 'card naechst' }, [el('p', { cls: 'marke', text: 'NÄCHSTER SCHRITT' }), el('h2', { text: s.naechst }), el('p', { cls: 'small muted', text: s.text })]);
       if (s.aktion === 'link') karte.appendChild(linkTeil());
       else if (s.aktion === 'vollmacht') karte.appendChild(vollmachtTeil());
-      else if (s.aktion === 'paket') karte.appendChild(el('div', { cls: 'row' }, [paketKnopf('Paket sichern und Kunden-Mappe', true)]));
+      else if (s.aktion === 'paket') karte.appendChild(el('div', { cls: 'row' }, [paketKnopf('Paket sichern und Unfallmappe', true)]));
       else if (s.aktion === 'gutachten') {
         gaOffen[f.id] = true; karte.appendChild(gaBox);
         // Gutachten auf anderem Weg geschickt (z. B. direkt per WhatsApp): nur vermerken, es wird nichts gesendet
@@ -767,8 +771,9 @@
       liste.appendChild(el('div', { cls: 'bereich' }, [knopf, innen]));
       if (aufBeiStart && beimOeffnen) beimOeffnen(innen);
     }
+    if (!zu && s.ohneAnwalt && s.aktion !== 'vollmacht') bereich('Vollmacht fehlt', 'Kunde wollte zuerst ohne Rechtsanwalt', vollmachtTeil(), true);
     if (!zu && s.aktion !== 'link') bereich('Kunden-Link und Nachricht', f.fragebogen_am ? 'Link noch einmal schicken' : 'Fragebogen, Unterschrift, Fotos', linkTeil());
-    if (f.fragebogen_am || f.fotos_am) bereich('Unterlagen und Unfallmappe', 'Paket für Dynarex, Mappe ansehen und senden', s.aktion === 'paket' ? el('p', { cls: 'small muted', text: 'Oben unter „Nächster Schritt“.' }) : el('div', { cls: 'row' }, [paketKnopf('Paket sichern und Kunden-Mappe')]));
+    if (f.fragebogen_am || f.fotos_am) bereich('Unterlagen und Unfallmappe', 'Paket für Dynarex, Mappe ansehen und senden', s.aktion === 'paket' ? el('p', { cls: 'small muted', text: 'Oben unter „Nächster Schritt“.' }) : paketTeil());
     if ((f.fragebogen_am || f.fotos_am || (f.gutachten && f.gutachten.versand)) && s.aktion !== 'gutachten') bereich('Gutachten fertig', f.gutachten && f.gutachten.rep ? 'Beträge eingetragen' : 'Beträge eintragen, Nachricht und PDF senden', gaBox, !!gaOffen[f.id], function () { gaOffen[f.id] = true; if (!gaBox.childNodes.length) gaFuelle(f, gaBox); });
     bereich('Besonderheiten', (f.besonderheiten || []).length ? (f.besonderheiten.length === 1 ? '1 Notiz' : f.besonderheiten.length + ' Notizen') : 'Notizen zum Fall', besBox, !!besOffen[f.id], function () { besOffen[f.id] = true; besFuelle(f, besBox, { set textContent(t) {} }); });
     if (!zu) bereich('Für Mitarbeiter vor Ort', 'Aufnahme oder nur Fotos', mitarbeiterTeil());
@@ -965,7 +970,7 @@
 
   function paket(f, knopf, meldung) {
     knopf.disabled = true; meldung.className = 'small'; meldung.textContent = 'Paket wird zusammengestellt …';
-    var alt = meldung.parentNode.querySelector('.versand'); if (alt) alt.remove();
+    var alt = meldung.parentNode.querySelector('.paketkasten'); if (alt) alt.remove();
     var textDa = null, textFehlt = null, vonSelbstKopiert = Promise.resolve(false);
     try {
       if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
@@ -1045,7 +1050,7 @@
           var w = window.open(vorschauUrl, '_blank');
           if (!w) { var a = document.createElement('a'); a.href = vorschauUrl; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
         } } }) : null;
-        var kasten = el('div', { cls: 'versand' }, [reihe, el('h3', { text: 'An den Kunden senden' }), hinweis, anredeZeile, reiheK, feld]);
+        var kasten = el('div', { cls: 'versand paketkasten' }, [reihe, el('h3', { text: 'An den Kunden senden' }), hinweis, anredeZeile, reiheK, feld]);
         function fehler(e) { meldung.className = 'small err'; meldung.textContent = 'Das Teilen hat nicht geklappt' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bitte noch einmal tippen.'; }
         function sende(was, ersatz) {
           var w = navigator.canShare(was) ? was : ersatz && navigator.canShare(ersatz) ? ersatz : { files: [dateiK] };
