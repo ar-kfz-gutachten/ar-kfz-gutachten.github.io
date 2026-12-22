@@ -116,6 +116,9 @@
   .bereich .inhalt { padding:0 0 14px; }
   .kontakt .row a { flex:1; justify-content:center; }
   .fakten { font-size:14px; color:#6b6d72; margin:4px 4px 14px; }
+  .namehinweis { font-size:14px; margin:-6px 4px 12px; color:#2f6b4a; }
+  .namehinweis .link-knopf { background:none; border:0; padding:0; color:inherit; text-decoration:underline; font:inherit; cursor:pointer; min-height:0; }
+  .namehinweis.warn { color:#8a4b00; background:#fff4e0; border:1px solid #f0d199; border-radius:8px; padding:8px 10px; margin:0 0 12px; }
   /* Übersicht: Fotos und Unterlagen klein */
   .uebersicht .gruppe { font-size:13px; font-weight:600; margin:14px 0 8px; color:var(--muted, #6b6b6b); text-transform:uppercase; letter-spacing:.04em; }
   .uebersicht .gruppe:first-child { margin-top:4px; }
@@ -474,7 +477,7 @@
         bewFotos = j.fotos.map(function (p) { return { name: p.name, pfad: p.pfad, kennzeichen: p.kennzeichen, an: false, datei: null, url: '' }; });
         // Vorauswahl: ein Übersichtsfoto und ein Detailfoto ohne Kennzeichen, sonst zwei Detailfotos
         var frei = bewFotos.filter(function (p) { return p.kennzeichen === false; });
-        var u = frei.filter(function (p) { return /^(Uebersicht|Übersicht)/i.test(p.name); })[0], d = frei.filter(function (p) { return /^Detail/i.test(p.name); });
+        var u = frei.filter(function (p) { return /^(\d+\s+)?(Uebersicht|Übersicht)/i.test(p.name); })[0], d = frei.filter(function (p) { return /^(\d+\s+)?Detail/i.test(p.name); });
         (u ? [u, d[0]] : d.slice(0, 2)).forEach(function (p) { if (p) p.an = true; });
         bewZeichne(); bewZaehlen();
         return Promise.all(bewFotos.map(function (p) {
@@ -803,6 +806,57 @@
     }).catch(function (e) { box.textContent = ''; box.appendChild(el('p', { cls: 'small err', text: 'Die Dateien konnten nicht geladen werden. ' + (e && e.message ? e.message : '') })); });
   }
 
+  /* ---------- Name gegen den Fahrzeugschein prüfen ----------
+     Sobald Fragebogen oder Fotos da sind, wird der Halter aus dem Fahrzeugschein gelesen (einmal, danach gemerkt).
+     Kleiner Schreibfehler im Namen (Aramatic statt Karamatic) → automatisch nach Fahrzeugschein berichtigt.
+     Ganz anderer Name → Hinweis (Halter kann eine andere Person sein, z. B. Ehepartner oder Firma). */
+  function normName(t) { return String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function abstand(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) { d[i] = [i]; } for (j = 0; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n];
+  }
+  function schoen(t) { return String(t || '').toLowerCase().replace(/(^|[\s-])(\S)/g, function (x, a, b) { return a + b.toUpperCase(); }); }
+  function halterName(h) { return h.firma ? String(h.name) : schoen((h.vorname ? h.vorname + ' ' : '') + h.name); }
+  function nameVergleich(f) {
+    var h = f.daten && f.daten.halter; if (!h || !h.name) return null;
+    var ist = f.kunde_name || f.notiz || ''; if (!normName(ist)) return null;
+    var w = normName(ist).split(' '), nn = normName(h.name).split(' '), vn = normName(h.vorname).split(' ').filter(Boolean);
+    if (h.firma) return null;
+    function aehnlich(x) { var best = 9; w.forEach(function (y) { best = Math.min(best, abstand(x, y) / Math.max(x.length, y.length)); }); return best; }
+    var nach = Math.max.apply(null, nn.map(aehnlich)), vor = vn.length ? aehnlich(vn[0]) : 0;
+    if (nach === 0 && vor === 0) return null;                                  // passt
+    if (nach <= 0.34 && vor <= 0.34) return { art: 'tippfehler', soll: halterName(h), ist: ist };
+    return { art: 'anders', soll: halterName(h), ist: ist };
+  }
+  var halterVersucht = {};
+  function namenPruefen() {
+    var offen = faelle.filter(function (f) {
+      return f.status !== 'abgeschlossen' && !f.abgeschlossen_am && (f.fragebogen_am || f.fotos_am) && !(f.daten.halter && f.daten.halter.name) && !halterVersucht[f.id];
+    }).slice(0, 4);
+    var kette = Promise.resolve();
+    offen.forEach(function (f) {
+      halterVersucht[f.id] = true;
+      kette = kette.then(function () { return portalRuf({ aktion: 'halter', fall_id: f.id }); }).then(function (j) { if (j && j.halter) f.daten.halter = j.halter; }, function () {});
+    });
+    kette.then(function () {
+      var korrektur = faelle.filter(function (f) { var v = nameVergleich(f); return v && v.art === 'tippfehler' && !(f.name_korr && f.name_korr.abgelehnt); });
+      return Promise.all(korrektur.map(function (f) {
+        var v = nameVergleich(f), neu = v.soll;
+        var notiz = !f.kunde_name || normName(f.notiz) === normName(f.kunde_name) ? neu : f.notiz;
+        return db.from('faelle').select('daten').eq('id', f.id).single().then(function (x) {
+          var daten = (x.data && x.data.daten) || {};
+          daten.name_korrigiert = { alt: v.ist, neu: neu, am: new Date().toISOString() };
+          return db.from('faelle').update({ kunde_name: neu, notiz: (notiz || '') + (f.notiz_handy ? ' | Handy: ' + f.notiz_handy : ''), daten: daten }).eq('id', f.id).then(function (u) {
+            if (u.error) return;
+            f.kunde_name = neu; f.notiz = notiz; f.name_korr = daten.name_korrigiert; f.daten = Object.assign(f.daten, { name_korrigiert: daten.name_korrigiert });
+          });
+        });
+      })).then(function () { return korrektur.length; });
+    }).then(function (n) { if (offen.length || n) zeichne(); }).catch(function () {});
+  }
+
   /* ---------- Stand eines Falls: Reiter, Status, Fortschritt und nächster Schritt ---------- */
   function stand(f) {
     var g = f.gutachten || {}, zu = f.status === 'abgeschlossen' || f.status === 'widerrufen';
@@ -863,7 +917,8 @@
         s.schritte.forEach(function (an) { b.appendChild(el('i', { cls: an ? 'an' : '' })); });
         var vm = f.aktiv_am && !f.fotos_am ? Math.max(0, Math.round((Date.now() - new Date(f.aktiv_am).getTime()) / 60000)) : null;
         var aktiv = vm == null || vm >= 1440 ? '' : 'aktiv ' + (vm < 1 ? 'gerade eben' : vm < 60 ? 'vor ' + vm + ' Min.' : 'vor ' + Math.round(vm / 60) + ' Std.') + (f.schritt ? ' (' + f.schritt + ')' : '');
-        var unter = [f.kennzeichen, f.kunde_name && f.notiz && f.notiz !== f.kunde_name ? f.notiz : '', aktiv, s.ohneAnwalt && s.aktion !== 'vollmacht' && !s.zu ? 'Vollmacht fehlt' : ''].filter(Boolean).join(' · ') || 'Noch keine Angaben';
+        var nv = nameVergleich(f);
+        var unter = [f.kennzeichen, f.kunde_name && f.notiz && f.notiz !== f.kunde_name ? f.notiz : '', aktiv, nv && nv.art === 'anders' ? 'Halter laut Fahrzeugschein: ' + nv.soll : '', s.ohneAnwalt && s.aktion !== 'vollmacht' && !s.zu ? 'Vollmacht fehlt' : ''].filter(Boolean).join(' · ') || 'Noch keine Angaben';
         zeilen.appendChild(el('a', { cls: 'zeile', href: '#fall=' + f.id }, [
           el('div', { cls: 'oben' }, [el('div', {}, [el('div', { cls: 'name', text: f.kunde_name || f.notiz || 'Ohne Namen' }), el('div', { cls: 'unter', text: unter })]), el('span', { cls: 'pille ' + s.farbe, text: s.pille })]),
           b,
@@ -889,6 +944,22 @@
       el('h1', { text: titel }),
       el('div', { cls: 'zeile2' }, [f.kennzeichen ? el('span', { cls: 'plate', text: f.kennzeichen }) : null, el('span', { cls: 'pille ' + s.farbe, text: s.pille }), s.ohneAnwalt && !zu && s.aktion !== 'vollmacht' ? el('span', { cls: 'pille rot', text: 'Vollmacht fehlt' }) : null]),
       schritte
+    ]));
+    var nvF = nameVergleich(f), nk = f.name_korr || (f.daten && f.daten.name_korrigiert);
+    if (nvF && nvF.art === 'anders') box.appendChild(el('p', { cls: 'namehinweis warn', text: 'Halter laut Fahrzeugschein: ' + nvF.soll + '. Der Name im Fall lautet ' + nvF.ist + '. Bitte prüfen, ob das stimmt (z. B. Auto vom Ehepartner).' }));
+    else if (nk && nk.alt && !nk.abgelehnt && normName(nk.neu) === normName(f.kunde_name)) box.appendChild(el('p', { cls: 'namehinweis' }, [
+      document.createTextNode('Name nach Fahrzeugschein berichtigt (vorher: ' + nk.alt + '). '),
+      el('button', { type: 'button', cls: 'link-knopf', text: 'Rückgängig', on: { click: function () {
+        this.disabled = true;
+        db.from('faelle').select('daten').eq('id', f.id).single().then(function (x) {
+          var daten = (x.data && x.data.daten) || {}; daten.name_korrigiert = Object.assign({}, daten.name_korrigiert || nk, { abgelehnt: true });
+          var notiz = normName(f.notiz) === normName(f.kunde_name) ? nk.alt : f.notiz;
+          return db.from('faelle').update({ kunde_name: nk.alt, notiz: (notiz || '') + (f.notiz_handy ? ' | Handy: ' + f.notiz_handy : ''), daten: daten }).eq('id', f.id).then(function (u) {
+            if (u.error) throw u.error;
+            f.kunde_name = nk.alt; f.notiz = notiz; f.name_korr = daten.name_korrigiert; f.daten.name_korrigiert = daten.name_korrigiert; zeichne();
+          });
+        }).catch(function () { meldung.className = 'small err'; meldung.textContent = 'Das hat nicht geklappt, bitte noch einmal.'; });
+      } } })
     ]));
     // Menü: Seltenes
     if (!zu && !f.fotos_am) menue.appendChild(el('a', { href: kundenLink(f) + '#fotos', target: '_blank', rel: 'noopener', role: 'menuitem', text: 'Fotos selbst hochladen' }));
@@ -988,11 +1059,17 @@
   }
 
   function lade() {
-    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz, geoeffnet_am, aktiv_am, schritt, besonderheiten, gutachten, scheckheft:daten->>scheckheft, ohne_anwalt:daten->>ohneAnwalt').order('angelegt_am', { ascending: false }).limit(200)
+    return db.from('faelle').select('id, token, angelegt_am, status, kunde_name, kunde_telefon, kennzeichen, standort, fragebogen_am, fotos_am, abgeschlossen_am, notiz, geoeffnet_am, aktiv_am, schritt, besonderheiten, gutachten, scheckheft:daten->>scheckheft, ohne_anwalt:daten->>ohneAnwalt, halter_j:daten->halter, name_korr:daten->name_korrigiert').order('angelegt_am', { ascending: false }).limit(200)
       .then(function (r) {
         if (r.error) throw r.error;
-        faelle = r.data.map(function (f) { var p = (f.notiz || '').split(' | Handy: '); f.notiz = p[0]; f.notiz_handy = p[1] || ''; return f; });
+        faelle = r.data.map(function (f) {
+          var p = (f.notiz || '').split(' | Handy: '); f.notiz = p[0]; f.notiz_handy = p[1] || '';
+          var alt = faelle && faelle.filter(function (x) { return x.id === f.id; })[0];
+          f.daten = (alt && alt.daten) || {}; if (f.halter_j) f.daten.halter = f.halter_j;
+          return f;
+        });
         zeichne();
+        namenPruefen();
       });
   }
 
@@ -1152,7 +1229,7 @@
       var hoehe = (H - 140 - (proSeite - 1) * 34) / proSeite - 22, p = null;
       for (var k = 0; k < liste.length; k++) {
         if (fortschritt) fortschritt(liste[k].name);
-        var b; try { b = await bildKleiner(liste[k].blob, 1600, 0.72); } catch (e) { continue; }
+        var b; try { b = await bildKleiner(liste[k].blob, 1400, 0.68); } catch (e) { continue; }
         var img; try { img = await doc.embedJpg(b.bytes); } catch (e2) { continue; }
         var platz = k % proSeite; if (platz === 0) p = seite(titel);
         var m = Math.min((W - 2 * M) / b.w, hoehe / b.h), w = b.w * m, h = b.h * m;
@@ -1166,6 +1243,7 @@
     return new Blob([await doc.save()], { type: 'application/pdf' });
   }
 
+  var paketCache = {};   // geladene Dateien je Fall, damit ein zweites „Paket sichern“ sofort fertig ist
   function paket(f, knopf, meldung) {
     knopf.disabled = true; meldung.className = 'small'; meldung.textContent = 'Paket wird zusammengestellt …';
     var alt = meldung.parentNode.querySelector('.paketkasten'); if (alt) alt.remove();
@@ -1190,15 +1268,29 @@
       // Vor- und Nachname des Halters aus dem Fahrzeugschein holen (einmal gelesen, danach gemerkt)
       var kette = (f.daten && f.daten.halter && f.daten.halter.name) ? Promise.resolve() :
         portalRuf({ aktion: 'halter', fall_id: f.id }).then(function (j) { if (j && j.halter) { f.daten = f.daten || {}; f.daten.halter = j.halter; } }, function () {});
-      r.data.forEach(function (d) {
-        kette = kette.then(function () { return db.storage.from('faelle').download(d.pfad); }).then(function (x) {
-          if (x.error) throw x.error;
+      // Dateien laden: sechs gleichzeitig; beim zweiten Mal für denselben Fall aus dem Zwischenspeicher
+      var schluessel = r.data.map(function (d) { return d.pfad; }).join('|'), cache = paketCache[f.id] && paketCache[f.id].schluessel === schluessel ? paketCache[f.id].blobs : {};
+      var blobs = new Array(r.data.length), naechster = 0;
+      function holen(d, versuch) {
+        if (cache[d.pfad]) return Promise.resolve(cache[d.pfad]);
+        return db.storage.from('faelle').download(d.pfad).then(function (x) { if (x.error) throw x.error; return x.data; })
+          .catch(function (e) { if (versuch < 2) return holen(d, versuch + 1); throw e; });
+      }
+      function arbeiter() {
+        if (naechster >= r.data.length) return Promise.resolve();
+        var i = naechster++;
+        return holen(r.data[i], 0).then(function (b) { blobs[i] = b; meldung.textContent = 'Paket wird zusammengestellt … ' + (++n) + ' von ' + r.data.length; }).then(arbeiter);
+      }
+      kette = Promise.all([kette, arbeiter(), arbeiter(), arbeiter(), arbeiter(), arbeiter(), arbeiter()]).then(function () {
+        var neuCache = {};
+        r.data.forEach(function (d, i) {
+          var blob = blobs[i]; neuCache[d.pfad] = blob;
           // Fahrzeugschein, der mit den Fotos hochgeladen wurde, gehört zu den Unterlagen
           var schein = d.art === 'foto' && /Fahrzeugschein/.test(d.name), foto = d.art === 'foto' && !schein;
-          dir.file((foto ? 'Originalfotos/' : 'Unterlagen/') + d.name, x.data);
-          if (d.art !== 'besichtigung') { dirK.file((foto ? 'Fotos/' : 'Dokumente/') + d.name, x.data); fuerKunde.push({ art: d.art, name: d.name, blob: x.data }); arten[schein ? 'schein_vorn' : d.art] = true; }
-          meldung.textContent = 'Paket wird zusammengestellt … ' + (++n) + ' von ' + r.data.length;
+          dir.file((foto ? 'Originalfotos/' : 'Unterlagen/') + d.name, blob);
+          if (d.art !== 'besichtigung') { dirK.file((foto ? 'Fotos/' : 'Dokumente/') + d.name, blob); fuerKunde.push({ art: d.art, name: d.name, blob: blob }); arten[schein ? 'schein_vorn' : d.art] = true; }
         });
+        paketCache[f.id] = { schluessel: schluessel, blobs: neuCache };
       });
       return kette.then(function () {
         meldung.textContent = 'Unterlagen für den Kunden werden als PDF erstellt …';
