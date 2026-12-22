@@ -655,7 +655,15 @@
   function kurzName(n) { return String(n).replace(/\.[a-z0-9]+$/i, '').replace(/^\d+\s+/, '').replace(/Uebersicht/g, 'Übersicht'); }
 
   /* Fotos vom Büro dazulegen: als JPEG verkleinert, landen bei den Originalfotos (Paket, Mappe, Dynarex) */
-  function alsJpeg(datei) {
+  var heicLaden = null;
+  function heicNachJpeg(datei) {
+    heicLaden = heicLaden || new Promise(function (ok, nein) { var sc = document.createElement('script'); sc.src = 'lib/heic2any.min.js'; sc.onload = ok; sc.onerror = nein; document.head.appendChild(sc); });
+    return heicLaden.then(function () { return window.heic2any({ blob: datei, toType: 'image/jpeg', quality: 0.9 }); }).then(function (b) { return Array.isArray(b) ? b[0] : b; });
+  }
+  function alsJpeg(datei, zweiterVersuch) {
+    if (!zweiterVersuch && (/\.(heic|heif)$/i.test(datei.name || '') || /heic|heif/i.test(datei.type || ''))) {
+      return heicNachJpeg(datei).then(function (b) { return alsJpeg(b, true); }, function () { return null; });
+    }
     return new Promise(function (ok) {
       var url = URL.createObjectURL(datei), img = new Image();
       img.onload = function () {
@@ -707,9 +715,55 @@
       var liste = Array.prototype.slice.call(eingabe.files || []); eingabe.value = '';
       if (!liste.length) return;
       k.disabled = true;
-      fotosHochladen(f, liste, m).then(function (e) { k.disabled = false; fertig(e); lade().catch(function () {}); });
+      fotosHochladen(f, liste, m).then(function (e) {
+        if (!e.ok) { k.disabled = false; fertig(e); return; }
+        m.className = 'small'; m.textContent = 'Alle Fotos werden erkannt und richtig einsortiert …';
+        return erkenneFotos(f).then(function (x) {
+          e.text += x.ok ? ' Alle Fotos sind erkannt und einsortiert.' : ' ' + x.text;
+          if (!x.ok) e.fehler = true;
+        }).then(function () { k.disabled = false; fertig(e); lade().catch(function () {}); });
+      });
     });
-    return el('div', { cls: 'hochladen' }, [el('div', { cls: 'row' }, [k]), eingabe, m]);
+    var neu = el('button', { type: 'button', text: 'Fotos neu erkennen', on: { click: function () {
+      neu.disabled = k.disabled = true; m.className = 'small'; m.textContent = 'Alle Fotos werden erkannt und richtig einsortiert …';
+      erkenneFotos(f).then(function (x) { neu.disabled = k.disabled = false; fertig({ text: x.ok ? 'Alle Fotos sind erkannt und einsortiert.' : x.text, fehler: !x.ok }); });
+    } } });
+    return el('div', { cls: 'hochladen' }, [el('div', { cls: 'row' }, [k, neu]), eingabe, m]);
+  }
+
+  /* Alle Fotos des Falls gemeinsam erkennen lassen (Ecken, Übersicht, Detail …) und im Speicher passend benennen */
+  function bildKlein64(blob, max) {
+    return new Promise(function (ok, nein) {
+      var url = URL.createObjectURL(blob), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); nein(new Error('Bild nicht lesbar')); };
+      img.src = url;
+    });
+  }
+  function erkenneFotos(f) {
+    return db.from('dateien').select('art, name, pfad').eq('fall_id', f.id).eq('art', 'foto').order('name').then(function (r) {
+      if (r.error) throw r.error;
+      var ds = r.data.filter(function (d) { return istBild(d.name); });
+      if (ds.length < 2) return { ok: true };
+      if (ds.length > 40) return { ok: false, text: 'Mehr als 40 Fotos: bitte von Hand prüfen.' };
+      var bilder = [], kette = Promise.resolve();
+      ds.forEach(function (d) {
+        kette = kette.then(function () { return db.storage.from('faelle').download(d.pfad); }).then(function (x) {
+          if (x.error) return;
+          return bildKlein64(x.data, 900).then(function (b64) { bilder.push({ id: d.pfad, b64: b64 }); }, function () {});
+        });
+      });
+      return kette.then(function () { return portalRuf({ aktion: 'sortieren', fall_id: f.id, bilder: bilder, anwenden: true }); }).then(function (j) {
+        if (!j || !j.ok || !j.verfuegbar) return { ok: false, text: 'Die Erkennung ist gerade nicht erreichbar. Die Fotos sind gespeichert.' };
+        urlCache = {};
+        return { ok: !j.fehlgeschlagen, text: j.fehlgeschlagen ? j.fehlgeschlagen + ' Fotos konnten nicht umbenannt werden.' : '' };
+      });
+    }).catch(function (e) { return { ok: false, text: 'Die Erkennung hat nicht geklappt. ' + (e && e.message ? e.message : '') }; });
   }
   /* Übersicht: alles, was zum Fall da ist, klein zum Durchsehen (antippen öffnet groß) */
   var uebHinweis = {};

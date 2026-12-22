@@ -211,6 +211,16 @@
     },
     uebersetze: function (sprache, texte) { return ruf({ aktion: 'uebersetzen', sprache: sprache, texte: texte }).then(function (a) { return a.ok && a.texte ? a.texte : null; }, function () { return null; }); },
     nachDeutsch: function (texte) { return ruf({ aktion: 'uebersetzen', nachDeutsch: true, texte: texte }).then(function (a) { return a.ok && a.texte ? a.texte : null; }, function () { return null; }); },
+    /* Alle Fotos gemeinsam einordnen lassen: liefert je Foto die Kategorie (vl, hr, ueb, det …) oder null */
+    sortieren: function (blobs) {
+      return Promise.all(blobs.map(function (b) { return klein(b, 900); })).then(function (b64) {
+        return ruf({ aktion: 'sortieren', bilder: b64.map(function (x, i) { return { id: String(i), b64: x }; }) });
+      }).then(function (a) {
+        if (!a.ok || !a.verfuegbar || !Array.isArray(a.zuordnung) || !a.zuordnung.length) return null;
+        var k = {}; a.zuordnung.forEach(function (z) { k[z.id] = z.kat; });
+        return blobs.map(function (_, i) { return k[String(i)] || 'unklar'; });
+      }, function () { return null; });
+    },
     widerruf: function () { return ruf({ aktion: 'widerruf' }).then(function (a) { return !!a.ok; }, function () { return false; }); }
   };
 

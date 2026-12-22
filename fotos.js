@@ -426,7 +426,32 @@
     st.c = loadCase(); st.start = st.start || new Date(); st.end = null;
     st.bulk = { total: queue.length, done: 0 }; st.aside = []; st.screen = 'bulk'; render(); window.scrollTo(0, 0);
     var running = 0;
-    function finish() { if (st.screen !== 'bulk') return; st.bulk = null; st.ret = true; go('review'); }
+    function fertig() { if (st.screen !== 'bulk') return; st.bulk = null; st.ret = true; go('review'); }
+    /* Zweiter Durchgang: alle Fotos gemeinsam vergleichen. Einzeln lässt sich links und rechts oft nicht sicher sagen,
+       im Vergleich (Schaden, Fahrzeugseite, Hintergrund) schon. Klappt das nicht, bleibt die Einzel-Zuordnung. */
+    function finish() {
+      if (st.screen !== 'bulk') return;
+      var lv = window.PORTAL_LIVE;
+      if (!lv || !lv.sortieren) { fertig(); return; }
+      var eintraege = [];
+      ALL.forEach(function (s) { list(s.id).forEach(function (p) { eintraege.push({ p: p }); }); });
+      st.aside.forEach(function (a) { if (a.photo && a.why === 'nicht erkannt') eintraege.push({ p: a.photo, aside: a }); });
+      if (eintraege.length < 2 || eintraege.length > 40) { fertig(); return; }
+      st.bulk.vergleich = true; render();
+      lv.sortieren(eintraege.map(function (e) { return e.p.blob; })).then(function (kats) {
+        if (!kats || kats.length !== eintraege.length) return;
+        var neu = {}, byId = {}; ALL.forEach(function (s) { byId[s.id] = s; neu[s.id] = []; });
+        var aside = st.aside.filter(function (a) { return !eintraege.some(function (e) { return e.aside === a; }); });
+        eintraege.forEach(function (e, i) {
+          var k = kats[i];
+          if (!byId[k]) { aside.push({ photo: e.p, why: 'nicht erkannt' }); return; }
+          if (neu[k].length >= byId[k].max) k = neu.ueb.length < byId.ueb.max && /^(vl|vr|hl|hr|ueb)$/.test(k) ? 'ueb' : 'det';
+          neu[k].push(e.p);
+        });
+        Object.keys(neu).forEach(function (k) { neu[k].sort(function (a, b) { return (a.at ? +a.at : 0) - (b.at ? +b.at : 0); }); });
+        st.photos = neu; st.aside = aside;
+      }).catch(function () {}).then(fertig);
+    }
     function pump() {
       if (st.screen !== 'bulk') return;
       if (!queue.length && !running) { finish(); return; }
@@ -456,7 +481,7 @@
     var b = st.bulk || { total: 1, done: 0 };
     root.appendChild(h('header', {}, [h('h1', { text: 'Fotos werden einsortiert' }), h('p', { text: 'Jedes Foto wird geprüft und dem passenden Schritt zugeordnet. Bitte lassen Sie die Seite geöffnet.' })]));
     root.appendChild(h('div', { cls: 'card' }, [
-      h('p', { cls: 'checking', role: 'status', text: b.done + ' von ' + b.total + ' Fotos geprüft …' }),
+      h('p', { cls: 'checking', role: 'status', text: b.vergleich ? 'Alle Fotos werden miteinander verglichen …' : b.done + ' von ' + b.total + ' Fotos geprüft …' }),
       h('div', { cls: 'bulkbar' }, [h('i', { style: 'width:' + Math.round(100 * b.done / b.total) + '%' })])
     ]));
     setBar(null, '');
