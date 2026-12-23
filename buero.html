@@ -224,7 +224,8 @@
      Du-Form: "Hallo Ramona,"  Sie-Form: "Guten Tag Frau Pfaff," (Frau/Herr nur, wenn der Vorname eindeutig ist, sonst Vor- und Nachname). */
   function person(f) {
     var h = f.daten && f.daten.halter;
-    if (h && h.name && !h.firma && h.vorname) return { vor: String(h.vorname).trim().split(/\s+/)[0], nach: String(h.name).trim(), anrede: h.anrede === 'Frau' || h.anrede === 'Herr' ? h.anrede : '' };
+    var gross = function (t) { t = String(t).trim(); return t === t.toUpperCase() ? schoen(t) : t; };   // Fahrzeugschein schreibt in Großbuchstaben
+    if (h && h.name && !h.firma && h.vorname) return { vor: gross(h.vorname).split(/\s+/)[0], nach: gross(h.name), anrede: h.anrede === 'Frau' || h.anrede === 'Herr' ? h.anrede : '' };
     var t = String((f.daten && f.daten.name) || '').trim().split(/\s+/).filter(Boolean);
     if (t.length >= 2) return { vor: t[0], nach: t[t.length - 1], anrede: '' };
     return null;
@@ -353,9 +354,10 @@
       heft, anwalt,
       '⭐ ' + (du ? 'Ich habe alles gegeben, damit du rundum zufrieden bist. Wenn dir meine Arbeit gefallen hat, freue ich mich sehr über deine Bewertung bei Google. Das dauert nur eine Minute und hilft mir sehr: '
         : 'Ich habe alles gegeben, damit Sie rundum zufrieden sind. Wenn Ihnen meine Arbeit gefallen hat, freue ich mich sehr über Ihre Bewertung bei Google. Das dauert nur eine Minute und hilft mir sehr: ') + GOOGLE_BEWERTUNG +
-        (f._bewFotos ? '\n' + (f._bewFotos === 1
-          ? (du ? 'Ein Foto von deinem Schaden habe ich dir mitgeschickt. Wenn du magst, lade es bei der Bewertung einfach mit hoch.' : 'Ein Foto von Ihrem Schaden habe ich Ihnen mitgeschickt. Wenn Sie mögen, laden Sie es bei der Bewertung einfach mit hoch.')
-          : (du ? 'Zwei Fotos von deinem Schaden habe ich dir mitgeschickt. Wenn du magst, lade sie bei der Bewertung einfach mit hoch.' : 'Zwei Fotos von Ihrem Schaden habe ich Ihnen mitgeschickt. Wenn Sie mögen, laden Sie sie bei der Bewertung einfach mit hoch.')) : ''),
+        '\n' + (f._bewFotos === 1
+          ? (du ? 'Ein Foto von deinem Schaden habe ich dir unten mitgeschickt. Lade es bei der Bewertung gern mit hoch, am besten mit einem zweiten Foto vom Schaden.' : 'Ein Foto von Ihrem Schaden habe ich Ihnen unten mitgeschickt. Laden Sie es bei der Bewertung gern mit hoch, am besten mit einem zweiten Foto vom Schaden.')
+          : f._bewFotos ? (du ? 'Zwei Fotos von deinem Schaden habe ich dir unten mitgeschickt. Lade sie bei der Bewertung gern mit hoch.' : 'Zwei Fotos von Ihrem Schaden habe ich Ihnen unten mitgeschickt. Laden Sie sie bei der Bewertung gern mit hoch.')
+          : (du ? 'Lade bei der Bewertung gern auch zwei Fotos von deinem Schaden mit hoch.' : 'Laden Sie bei der Bewertung gern auch zwei Fotos von Ihrem Schaden mit hoch.')),
       du ? 'Hast du Fragen? Ruf mich gern an oder schreib mir: 0173 8522037' : 'Haben Sie Fragen? Rufen Sie mich gern an oder schreiben Sie mir: 0173 8522037',
       (du ? 'Viele Grüße' : 'Freundliche Grüße') + '\nAbdi Rashid\nA. R.-KFZ-Sachverständiger'].filter(Boolean).join('\n\n');
   }
@@ -523,11 +525,9 @@
         reihe.appendChild(el('p', { cls: 'small err', text: 'Die Nachricht oben ist leer. Bitte erst die Beträge eintragen, dann geht die Nachricht mit dem Gutachten raus.' }));
         reihe.appendChild(hinzu); return;
       }
-      if (kannTeilen && ios) {
-        reihe.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: dateien(), title: feld.value }); } } }));
-        reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: dateien(), title: gaBetreff(f, anredeDu(f)), text: feld.value }, { files: dateien(), title: gaBetreff(f, anredeDu(f)) }); } } }));
-      } else {
-        // Am Computer: Die PDFs liegen schon im Speicher. Die Nachricht bekommt Links dazu, nichts muss heruntergeladen werden.
+      {
+        // Am Handy und am Computer gleich: Nachricht als Text, PDFs und Fotos als Links.
+        // (Hängt der Text an einer Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen, mitten im Bewertungslink.)
         var gw = gewaehlt(), bf = bewFotos.filter(function (p) { return p.an; }), anhang = null;
         var waK = el('button', { type: 'button', cls: 'primary', text: 'Link wird vorbereitet …', on: { click: function () {
           if (anhang == null) {
@@ -546,7 +546,7 @@
           meldung.className = 'small okmsg'; meldung.textContent = anhang != null ? 'Die Mail ist vorbereitet, mit den Links zum Gutachten.' : 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.'; anKundeGesendet(f);
         } } });
         waK.disabled = true; reihe.appendChild(waK); reihe.appendChild(mailK);
-        if (kannTeilen) reihe.appendChild(el('button', { type: 'button', text: 'Als Dateien teilen', on: { click: function () { sende({ files: dateien(), title: feld.value }); } } }));
+        if (kannTeilen) reihe.appendChild(el('button', { type: 'button', text: 'Nur die Dateien teilen', on: { click: function () { kopiereNachricht(feld, function () {}); sende({ files: dateien() }); meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert: im Chat einfach einfügen.'; } } }));
         var NAMEN = { ga_gutachten: 'Gutachten', ga_restwert: 'Restwertangebote', ga_rechnung: 'Rechnung' };
         signiere(gw.map(function (d) { return d.pfad; }).concat(bf.map(function (p) { return p.pfad; })), LINK_TAGE * 86400).then(function (urls) {
           if (urls.some(function (u) { return !u; })) throw new Error('Link fehlt');
@@ -1354,22 +1354,14 @@
             navigator.share({ files: [datei] }).then(function () { meldung.className = 'small okmsg'; meldung.textContent = 'Paket gesichert: ' + zipName; })
               .catch(function (e) { if (!e || e.name !== 'AbortError') fehler(e); });
           } } }));
-          // WhatsApp übernimmt den Titel als Text zur Datei: deshalb steht dort die ganze Nachricht im Titel.
-          reiheK.appendChild(el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
-          // Die Mail-App nimmt den Titel als Betreff und den Text als Nachricht.
-          reiheK.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: [dateiK], title: betreff, text: feld.value }, { files: [dateiK], title: betreff }); } } }));
-          if (vorschauKnopf) reiheK.appendChild(vorschauKnopf);
-          reiheK.appendChild(kopierKnopf);
-          meldung.className = 'small okmsg'; meldung.textContent = 'Paket ist fertig (' + n + ' Dateien).';
-          vonSelbstKopiert.then(function (ok) {
-            if (!ok) return;
-            kopierKnopf.textContent = '✓ Nachricht kopiert';
-            meldung.textContent = 'Paket ist fertig (' + n + ' Dateien). Die Nachricht für den Kunden ist schon kopiert.';
-          });
+          var fertig = 'Paket ist fertig (' + n + ' Dateien).';
         } else {
           laden(bl[0], zipName);
           var fertig = 'Paket gespeichert: ' + zipName + ' (' + n + ' Dateien)';
-          // Am Computer: Die Mappe kommt in den Speicher, die Nachricht bekommt den Link dazu. Kein Herunterladen und Hineinziehen.
+        }
+        {
+          // Am Handy und am Computer gleich: Die ganze Nachricht geht als Text, die Mappe als Link.
+          // (Hängt der Text an einer Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen, mitten in den Links.)
           var nummer = f.notiz_handy || f.kunde_telefon || '', mappeLink = null;
           var waK = el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
             if (mappeLink) {
@@ -1387,7 +1379,7 @@
             meldung.className = 'small okmsg'; meldung.textContent = mappeLink ? 'Die E-Mail öffnet sich mit Betreff, Nachricht und Link zur Mappe.' : 'Die E-Mail öffnet sich mit Betreff und Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in die E-Mail ziehen.';
           } } });
           reiheK.appendChild(waK); reiheK.appendChild(mailK);
-          if (kannTeilen) reiheK.appendChild(el('button', { type: 'button', text: 'Als Datei teilen', on: { click: function () { sende({ files: [dateiK], title: feld.value }); } } }));
+          if (kannTeilen) reiheK.appendChild(el('button', { type: 'button', text: 'Nur die Datei teilen', on: { click: function () { kopiereNachricht(feld, function () {}); sende({ files: [dateiK] }); meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert: im Chat einfach einfügen.'; } } }));
           if (alsPdf) {
             var pfadM = f.id + '/Mappe/' + kName.replace(/\s+-\s+/g, '-').replace(/\s+/g, '-');
             mappeHoch = function () {
@@ -1409,7 +1401,7 @@
             mappeHoch();
           }
           if (vorschauKnopf) reiheK.appendChild(vorschauKnopf);
-          reiheK.appendChild(el('button', { type: 'button', text: alsPdf ? 'Kunden-Mappe laden (PDF)' : 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
+          if (!teilen) reiheK.appendChild(el('button', { type: 'button', text: alsPdf ? 'Kunden-Mappe laden (PDF)' : 'Kunden-Paket laden', on: { click: function () { laden(bl[1], kName); } } }));
           reiheK.appendChild(kopierKnopf);
           meldung.className = 'small okmsg'; meldung.textContent = fertig;
           vonSelbstKopiert.then(function (ok) { if (ok) kopierKnopf.textContent = '✓ Nachricht kopiert'; });
