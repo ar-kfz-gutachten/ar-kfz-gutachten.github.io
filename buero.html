@@ -494,8 +494,9 @@
         return Promise.all(bewFotos.map(function (p) {
           return db.storage.from('faelle').download(p.pfad).then(function (x) {
             if (x.error) return;
-            try { p.datei = new File([x.data], 'Schaden ' + p.name.replace(/\.[a-z]+$/i, '') + '.jpg', { type: 'image/jpeg' }); } catch (e) { p.datei = x.data; }
             p.url = URL.createObjectURL(x.data);
+            var name = 'Schaden ' + p.name.replace(/\.[a-z]+$/i, '').replace(/^\d+\s+/, '') + '.jpg';
+            alsJpeg(x.data, true, 2000).then(function (j) { try { p.datei = new File([j || x.data], name, { type: 'image/jpeg' }); } catch (e) { p.datei = j || x.data; } knoepfe(); });
             // zu große Fotos hier verkleinern und zur Kennzeichen-Prüfung mitschicken
             if (p.gross) return bildKlein64(x.data, 1400).then(function (b64) { bilder[p.pfad] = b64; }, function () {});
           });
@@ -550,16 +551,27 @@
       if (kannTeilen) {
         // iPhone (und Safari am Mac): erst die ganze Nachricht als Text, dann PDF und Fotos als echte Anhänge.
         // (Hängt der Text direkt an der Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen.)
-        var zweiter = false;
-        var waT = el('button', { type: 'button', cls: 'primary', text: '1. Nachricht per WhatsApp senden', on: { click: function () {
-          if (!zweiter) {
+        // WhatsApp nimmt beim Teilen nur eine Sorte Datei: PDF und Fotos darum getrennt schicken.
+        var schritt = 0;
+        function pdfs() { return gewaehlt().map(function (d) { return d.datei; }); }
+        function fotos() { return bewFotos.filter(function (p) { return p.an && p.datei; }).map(function (p) { return p.datei; }); }
+        function schrittText() {
+          return schritt === 0 ? '1. Nachricht per WhatsApp senden' : schritt === 1 ? '2. Gutachten-PDF anhängen' : '3. Fotos für die Bewertung anhängen';
+        }
+        var waT = el('button', { type: 'button', cls: 'primary', text: schrittText(), on: { click: function () {
+          if (schritt === 0) {
             window.open(waMit(f, feld.value), '_blank', 'noopener'); anKundeGesendet(f);
-            zweiter = true; waT.textContent = '2. Gutachten-PDF und Fotos anhängen';
-            meldung.className = 'small okmsg'; meldung.textContent = 'Nachricht in WhatsApp senden, dann hierher zurück und auf „2. Gutachten-PDF und Fotos anhängen“ tippen. Im Teilen-Menü WhatsApp und denselben Chat wählen.';
-            return;
+            schritt = pdfs().length ? 1 : fotos().length ? 2 : 0;
+            meldung.className = 'small okmsg'; meldung.textContent = 'Nachricht in WhatsApp senden, dann hierher zurück und auf „' + schrittText() + '“ tippen. Im Teilen-Menü WhatsApp und denselben Chat wählen.';
+          } else if (schritt === 1) {
+            sende({ files: pdfs() });
+            schritt = fotos().length ? 2 : 0;
+            if (schritt) { meldung.className = 'small okmsg'; meldung.textContent = 'Danach noch einmal hierher zurück: „3. Fotos für die Bewertung anhängen“.'; }
+          } else {
+            sende({ files: fotos() });
+            schritt = 0;
           }
-          sende({ files: dateien() });
-          zweiter = false; waT.textContent = '1. Nachricht per WhatsApp senden';
+          waT.textContent = schrittText();
         } } });
         reihe.appendChild(waT);
         reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: dateien(), title: gaBetreff(f, du), text: feld.value }, { files: dateien(), title: gaBetreff(f, du) }); anKundeGesendet(f); } } }));
