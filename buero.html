@@ -336,7 +336,7 @@
     var r = zahl(g.rep); return r == null ? null : r - (zahl(g.abzug) || 0) + (zahl(g.wm) || 0);
   }
   var GOOGLE_BEWERTUNG = 'https://search.google.com/local/writereview?placeid=ChIJ4Rs-FIU3o0cRlmdDYyggkGI';
-  var WA_KURZ = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  var WA_KURZ = false;   // die Nachricht geht als normaler Text an WhatsApp, also ohne Längengrenze
   function gutachtenNachricht(f, g, du) {
     if (WA_KURZ) return gutachtenNachrichtKurz(f, g, du);
     return gutachtenNachrichtLang(f, g, du);
@@ -578,22 +578,9 @@
         reihe.appendChild(el('p', { cls: 'small err', text: 'Die Nachricht oben ist leer. Bitte erst die Beträge eintragen, dann geht die Nachricht mit dem Gutachten raus.' }));
         reihe.appendChild(hinzu); return;
       }
-      if (kannTeilen) {
-        // iPhone (und Safari am Mac): erst die ganze Nachricht als Text, dann PDF und Fotos als echte Anhänge.
-        // (Hängt der Text direkt an der Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen.)
-        // Ein Schritt: das Gutachten-PDF geht mit der ganzen Nachricht als Text raus.
-        // (WhatsApp nimmt beim Teilen nur eine Sorte Datei; die Bewertungsfotos deshalb als eigener, freiwilliger Knopf.)
-        function pdfs() { return gewaehlt().map(function (d) { return d.datei; }); }
-        function fotos() { return bewFotos.filter(function (p) { return p.an && p.datei; }).map(function (p) { return p.datei; }); }
-        var waT = el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
-          if (feld.value.length > 1000) { meldung.className = 'small err'; meldung.textContent = 'Die Nachricht ist zu lang für WhatsApp (' + feld.value.length + ' von höchstens 1.000 Zeichen). Bitte etwas kürzen.'; return; }
-          sende(pdfs().length ? { files: pdfs(), title: feld.value } : { text: feld.value }); anKundeGesendet(f);
-        } } });
-        reihe.appendChild(waT);
-        if (fotos().length) reihe.appendChild(el('button', { type: 'button', text: 'Fotos extra senden', on: { click: function () { sende({ files: fotos() }); } } }));
-        reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: dateien(), title: gaBetreff(f, du), text: feld.value }, { files: dateien(), title: gaBetreff(f, du) }); anKundeGesendet(f); } } }));
-      } else {
-        // Am Computer ohne Teilen-Funktion: Nachricht als Text, PDFs und Fotos als Links.
+      {
+        // Ein Schritt, auf iPhone und Computer: die ganze Nachricht als Text, das Gutachten-PDF als Link darunter.
+        // (WhatsApp am iPhone nimmt beim Teilen Text und PDF nicht zusammen an, das PDF fiele weg.)
         // (Hängt der Text an einer Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen, mitten im Bewertungslink.)
         var gw = gewaehlt(), bf = bewFotos.filter(function (p) { return p.an; }), anhang = null;
         var waK = el('button', { type: 'button', cls: 'primary', text: 'Link wird vorbereitet …', on: { click: function () {
@@ -613,7 +600,7 @@
           meldung.className = 'small okmsg'; meldung.textContent = anhang != null ? 'Die Mail ist vorbereitet, mit den Links zum Gutachten.' : 'Die Mail ist vorbereitet. Die PDFs liegen im Download-Ordner: bitte anhängen.'; anKundeGesendet(f);
         } } });
         waK.disabled = true; reihe.appendChild(waK); reihe.appendChild(mailK);
-        if (kannTeilen) reihe.appendChild(el('button', { type: 'button', text: 'Nur die Dateien teilen', on: { click: function () { kopiereNachricht(feld, function () {}); sende({ files: dateien() }); meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert: im Chat einfach einfügen.'; } } }));
+        if (kannTeilen) reihe.appendChild(el('button', { type: 'button', text: 'Nur das PDF teilen', on: { click: function () { kopiereNachricht(feld, function () {}); sende({ files: dateien() }); meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert: im Chat einfach einfügen.'; } } }));
         var NAMEN = { ga_gutachten: 'Gutachten', ga_restwert: 'Restwertangebote', ga_rechnung: 'Rechnung' };
         signiere(gw.map(function (d) { return d.pfad; }).concat(bf.map(function (p) { return p.pfad; })), LINK_TAGE * 86400).then(function (urls) {
           if (urls.some(function (u) { return !u; })) throw new Error('Link fehlt');
@@ -661,8 +648,8 @@
         .catch(function (e) { meldung.className = 'small err'; meldung.textContent = 'Ablegen hat nicht geklappt: ' + (e && e.message ? e.message : ''); });
     });
     box.aktualisiere = knoepfe;
-    box.insertBefore(bewBox, reihe);
-    lade(); bewLaden();
+
+    lade();   // Bewertungsfotos: weggelassen, der Kunde hat seine Fotos selbst
     return box;
   }
 
@@ -1508,12 +1495,6 @@
           // (Hängt der Text an einer Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen, mitten in den Links.)
           var nummer = f.notiz_handy || f.kunde_telefon || '', mappeLink = null, zweiterK = false;
           var waK = el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
-            if (teilen) {
-              // iPhone, ein Schritt: die Mappe mit der Nachricht als Text (WhatsApp kürzt ab etwa 1.000 Zeichen)
-              if (feld.value.length > 1000) { meldung.className = 'small err'; meldung.textContent = 'Die Nachricht ist zu lang für WhatsApp (' + feld.value.length + ' von höchstens 1.000 Zeichen). Bitte etwas kürzen.'; return; }
-              sende({ files: [dateiK], title: feld.value });
-              return;
-            }
             if (mappeLink) {
               window.open('https://wa.me/' + waNummer(nummer) + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
               meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht und dem Link zur Mappe. Nur noch auf Senden tippen.';
@@ -1524,14 +1505,13 @@
             meldung.className = 'small okmsg'; meldung.textContent = 'WhatsApp öffnet sich mit der Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in den Chat ziehen.';
           } } });
           var mailK = el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () {
-            if (teilen) { sende({ files: [dateiK], title: betreff, text: feld.value }, { files: [dateiK], title: betreff }); return; }
             if (!mappeLink) laden(bl[1], kName);
             var m = document.createElement('a'); m.href = 'mailto:?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(feld.value); document.body.appendChild(m); m.click(); m.remove();
             meldung.className = 'small okmsg'; meldung.textContent = mappeLink ? 'Die E-Mail öffnet sich mit Betreff, Nachricht und Link zur Mappe.' : 'Die E-Mail öffnet sich mit Betreff und Nachricht. Die Datei „' + kName + '“ liegt im Download-Ordner: bitte in die E-Mail ziehen.';
           } } });
           reiheK.appendChild(waK); reiheK.appendChild(mailK);
-          if (kannTeilen && !teilen) reiheK.appendChild(el('button', { type: 'button', text: 'Nur die Datei teilen', on: { click: function () { kopiereNachricht(feld, function () {}); sende({ files: [dateiK] }); meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert: im Chat einfach einfügen.'; } } }));
-          if (alsPdf && !teilen) {
+          if (kannTeilen) reiheK.appendChild(el('button', { type: 'button', text: 'Nur die Datei teilen', on: { click: function () { kopiereNachricht(feld, function () {}); sende({ files: [dateiK] }); meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert: im Chat einfach einfügen.'; } } }));
+          if (alsPdf) {
             var pfadM = f.id + '/Mappe/' + kName.replace(/\s+-\s+/g, '-').replace(/\s+/g, '-');
             mappeHoch = function () {
               mappeLink = null; waK.disabled = mailK.disabled = true; waK.textContent = 'Link wird vorbereitet …';
