@@ -336,7 +336,8 @@
     var r = zahl(g.rep); return r == null ? null : r - (zahl(g.abzug) || 0) + (zahl(g.wm) || 0);
   }
   var GOOGLE_BEWERTUNG = 'https://search.google.com/local/writereview?placeid=ChIJ4Rs-FIU3o0cRlmdDYyggkGI';
-  var WA_KURZ = false;   // die Nachricht geht als normaler Text an WhatsApp, also ohne Längengrenze
+  // iPhone: die Nachricht kommt als Text direkt an die PDF (Textfeld vor dem Senden). Das nimmt höchstens etwa 1.000 Zeichen.
+  var WA_KURZ = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function gutachtenNachricht(f, g, du) {
     if (WA_KURZ) return gutachtenNachrichtKurz(f, g, du);
     return gutachtenNachrichtLang(f, g, du);
@@ -586,7 +587,7 @@
           if (kannTeilen) {
             kopiereNachricht(feld, function () {});
             sende({ files: gw.map(function (d) { return d.datei; }) });
-            meldung.className = 'small okmsg'; meldung.textContent = 'Das PDF geht raus. Die Nachricht ist kopiert: im selben Chat ins Textfeld tippen, „Einsetzen“, senden.';
+            meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert. In WhatsApp den Chat wählen, dann unten im Feld „Nachricht hinzufügen“ einmal tippen, „Einsetzen“ und senden: PDF und Nachricht kommen zusammen an.';
           } else {
             gw.forEach(function (d) { laden(d.datei, d.name); });
             window.open(waMit(f, feld.value), '_blank', 'noopener');
@@ -1491,7 +1492,7 @@
               // Die Mappe geht als echte Datei raus, die Nachricht wird kopiert und im selben Chat eingefügt
               kopiereNachricht(feld, function () {});
               sende({ files: [dateiK] });
-              meldung.className = 'small okmsg'; meldung.textContent = 'Die Mappe geht raus. Die Nachricht ist kopiert: im selben Chat ins Textfeld tippen, „Einsetzen“, senden.';
+              meldung.className = 'small okmsg'; meldung.textContent = 'Die Nachricht ist kopiert. In WhatsApp den Chat wählen, dann unten im Feld „Nachricht hinzufügen“ einmal tippen, „Einsetzen“ und senden: Mappe und Nachricht kommen zusammen an.';
               return;
             }
             if (mappeLink) {
