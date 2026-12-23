@@ -336,7 +336,37 @@
     var r = zahl(g.rep); return r == null ? null : r - (zahl(g.abzug) || 0) + (zahl(g.wm) || 0);
   }
   var GOOGLE_BEWERTUNG = 'https://search.google.com/local/writereview?placeid=ChIJ4Rs-FIU3o0cRlmdDYyggkGI';
+  var WA_KURZ = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function gutachtenNachricht(f, g, du) {
+    if (WA_KURZ) return gutachtenNachrichtKurz(f, g, du);
+    return gutachtenNachrichtLang(f, g, du);
+  }
+  /* Am iPhone hängt der Text direkt an der PDF. WhatsApp kürzt ihn dort nach etwa 1.000 Zeichen, deshalb kompakt. */
+  function gutachtenNachrichtKurz(f, g, du) {
+    var b = gutachtenBetrag(g); if (b == null) return '';
+    var total = g.art === 'total', wm = zahl(g.wm), rest = zahl(g.rest), abzug = zahl(g.abzug);
+    var woraus = total ? 'Wiederbeschaffungswert ' + euro(zahl(g.wbw)) + (rest ? ' minus Restwert ' + euro(rest) : '')
+      : 'Reparaturkosten netto' + (wm || abzug ? ' ' + euro(zahl(g.rep)) : '') + (abzug ? ' minus ' + euro(abzug) + ' für Vorschäden/Wertverbesserung' : '') + (wm ? ' plus Wertminderung ' + euro(wm) : '');
+    var heft = '';
+    if (!total && g.scheckheft === 'nein') heft = du
+      ? 'Wichtig: Dein Fahrzeug ist nicht scheckheftgepflegt. Dann darf die Versicherung laut BGH (VI ZR 53/09) auf eine freie Werkstatt verweisen, meist gibt es dadurch 20 bis 25 % weniger.'
+      : 'Wichtig: Ihr Fahrzeug ist nicht scheckheftgepflegt. Dann darf die Versicherung laut BGH (VI ZR 53/09) auf eine freie Werkstatt verweisen, meist gibt es dadurch 20 bis 25 % weniger.';
+    else if (!total && g.scheckheft !== 'ja') heft = du
+      ? 'Wichtig: Den vollen Betrag gibt es, wenn dein Fahrzeug scheckheftgepflegt ist. Sonst darf die Versicherung laut BGH (VI ZR 53/09) auf eine freie Werkstatt verweisen, meist 20 bis 25 % weniger.'
+      : 'Wichtig: Den vollen Betrag gibt es, wenn Ihr Fahrzeug scheckheftgepflegt ist. Sonst darf die Versicherung laut BGH (VI ZR 53/09) auf eine freie Werkstatt verweisen, meist 20 bis 25 % weniger.';
+    var anwalt = !mitAnwalt(f) ? '' : (du
+      ? '⚖️ Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. Den Stand erfährst du in etwa 4 Wochen dort: '
+      : '⚖️ Rechtsanwalt Artak Gaspar regelt jetzt alles mit der Versicherung. Den Stand erfahren Sie in etwa 4 Wochen dort: ') + ANWALT.telefon + ' (Mo–Fr 9–12 und 14–16 Uhr) oder ' + ANWALT.mail;
+    return [begruessung(f, du),
+      du ? 'dein Gutachten ist fertig, es hängt an dieser Nachricht.' : 'Ihr Gutachten ist fertig, es hängt an dieser Nachricht.',
+      '💶 ' + (du ? 'Du bekommst ungefähr ' : 'Sie bekommen ungefähr ') + euro(b) + ' ausgezahlt (' + woraus + ').',
+      heft, anwalt,
+      '⭐ ' + (du ? 'Ich habe alles gegeben, damit du zufrieden bist. Über deine Google-Bewertung freue ich mich sehr, gern mit zwei Fotos vom Schaden: '
+        : 'Ich habe alles gegeben, damit Sie zufrieden sind. Über Ihre Google-Bewertung freue ich mich sehr, gern mit zwei Fotos vom Schaden: ') + GOOGLE_BEWERTUNG,
+      du ? 'Fragen? Ruf mich gern an: 0173 8522037' : 'Fragen? Rufen Sie mich gern an: 0173 8522037',
+      (du ? 'Viele Grüße' : 'Freundliche Grüße') + '\nAbdi Rashid\nA. R.-KFZ-Sachverständiger'].filter(Boolean).join('\n\n');
+  }
+  function gutachtenNachrichtLang(f, g, du) {
     var b = gutachtenBetrag(g); if (b == null) return '';
     var total = g.art === 'total', wm = zahl(g.wm), rest = zahl(g.rest), abzug = zahl(g.abzug);
     var woraus = total ? 'Wiederbeschaffungswert ' + euro(zahl(g.wbw)) + (rest ? ' abzüglich Restwert ' + euro(rest) : '')
@@ -551,29 +581,16 @@
       if (kannTeilen) {
         // iPhone (und Safari am Mac): erst die ganze Nachricht als Text, dann PDF und Fotos als echte Anhänge.
         // (Hängt der Text direkt an der Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen.)
-        // WhatsApp nimmt beim Teilen nur eine Sorte Datei: PDF und Fotos darum getrennt schicken.
-        var schritt = 0;
+        // Ein Schritt: das Gutachten-PDF geht mit der ganzen Nachricht als Text raus.
+        // (WhatsApp nimmt beim Teilen nur eine Sorte Datei; die Bewertungsfotos deshalb als eigener, freiwilliger Knopf.)
         function pdfs() { return gewaehlt().map(function (d) { return d.datei; }); }
         function fotos() { return bewFotos.filter(function (p) { return p.an && p.datei; }).map(function (p) { return p.datei; }); }
-        function schrittText() {
-          return schritt === 0 ? '1. Nachricht per WhatsApp senden' : schritt === 1 ? '2. Gutachten-PDF anhängen' : '3. Fotos für die Bewertung anhängen';
-        }
-        var waT = el('button', { type: 'button', cls: 'primary', text: schrittText(), on: { click: function () {
-          if (schritt === 0) {
-            window.open(waMit(f, feld.value), '_blank', 'noopener'); anKundeGesendet(f);
-            schritt = pdfs().length ? 1 : fotos().length ? 2 : 0;
-            meldung.className = 'small okmsg'; meldung.textContent = 'Nachricht in WhatsApp senden, dann hierher zurück und auf „' + schrittText() + '“ tippen. Im Teilen-Menü WhatsApp und denselben Chat wählen.';
-          } else if (schritt === 1) {
-            sende({ files: pdfs() });
-            schritt = fotos().length ? 2 : 0;
-            if (schritt) { meldung.className = 'small okmsg'; meldung.textContent = 'Danach noch einmal hierher zurück: „3. Fotos für die Bewertung anhängen“.'; }
-          } else {
-            sende({ files: fotos() });
-            schritt = 0;
-          }
-          waT.textContent = schrittText();
+        var waT = el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
+          if (feld.value.length > 1000) { meldung.className = 'small err'; meldung.textContent = 'Die Nachricht ist zu lang für WhatsApp (' + feld.value.length + ' von höchstens 1.000 Zeichen). Bitte etwas kürzen.'; return; }
+          sende(pdfs().length ? { files: pdfs(), title: feld.value } : { text: feld.value }); anKundeGesendet(f);
         } } });
         reihe.appendChild(waT);
+        if (fotos().length) reihe.appendChild(el('button', { type: 'button', text: 'Fotos extra senden', on: { click: function () { sende({ files: fotos() }); } } }));
         reihe.appendChild(el('button', { type: 'button', text: 'Per E-Mail senden', on: { click: function () { sende({ files: dateien(), title: gaBetreff(f, du), text: feld.value }, { files: dateien(), title: gaBetreff(f, du) }); anKundeGesendet(f); } } }));
       } else {
         // Am Computer ohne Teilen-Funktion: Nachricht als Text, PDFs und Fotos als Links.
@@ -1490,16 +1507,11 @@
           // Am Handy und am Computer gleich: Die ganze Nachricht geht als Text, die Mappe als Link.
           // (Hängt der Text an einer Datei, kürzt WhatsApp ihn nach etwa 1.000 Zeichen, mitten in den Links.)
           var nummer = f.notiz_handy || f.kunde_telefon || '', mappeLink = null, zweiterK = false;
-          var waK = el('button', { type: 'button', cls: 'primary', text: teilen ? '1. Nachricht per WhatsApp senden' : 'Per WhatsApp senden', on: { click: function () {
+          var waK = el('button', { type: 'button', cls: 'primary', text: 'Per WhatsApp senden', on: { click: function () {
             if (teilen) {
-              // iPhone: erst die ganze Nachricht als Text, dann die Mappe als echter Anhang
-              if (!zweiterK) {
-                window.open('https://wa.me/' + waNummer(nummer) + '?text=' + encodeURIComponent(feld.value), '_blank', 'noopener');
-                zweiterK = true; waK.textContent = '2. Unfallmappe anhängen';
-                meldung.className = 'small okmsg'; meldung.textContent = 'Nachricht in WhatsApp senden, dann hierher zurück und auf „2. Unfallmappe anhängen“ tippen. Im Teilen-Menü WhatsApp und denselben Chat wählen.';
-                return;
-              }
-              sende({ files: [dateiK] }); zweiterK = false; waK.textContent = '1. Nachricht per WhatsApp senden';
+              // iPhone, ein Schritt: die Mappe mit der Nachricht als Text (WhatsApp kürzt ab etwa 1.000 Zeichen)
+              if (feld.value.length > 1000) { meldung.className = 'small err'; meldung.textContent = 'Die Nachricht ist zu lang für WhatsApp (' + feld.value.length + ' von höchstens 1.000 Zeichen). Bitte etwas kürzen.'; return; }
+              sende({ files: [dateiK], title: feld.value });
               return;
             }
             if (mappeLink) {
