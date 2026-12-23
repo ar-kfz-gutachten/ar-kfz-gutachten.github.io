@@ -226,14 +226,13 @@
     var h = f.daten && f.daten.halter;
     var gross = function (t) { t = String(t).trim(); return t === t.toUpperCase() ? schoen(t) : t; };   // Fahrzeugschein schreibt in Großbuchstaben
     if (h && h.name && !h.firma && h.vorname) return { vor: gross(h.vorname).split(/\s+/)[0], nach: gross(h.name), anrede: h.anrede === 'Frau' || h.anrede === 'Herr' ? h.anrede : '' };
-    var t = String((f.daten && f.daten.name) || '').trim().split(/\s+/).filter(Boolean);
-    if (t.length >= 2) return { vor: t[0], nach: t[t.length - 1], anrede: '' };
+    var t = String(f.kunde_name || (f.daten && f.daten.name) || '').trim().split(/\s+/).filter(Boolean);
+    if (t.length >= 2) return { vor: t[0], nach: t.slice(1).join(' '), anrede: '' };
     return null;
   }
   function begruessung(f, du) {
     var p = person(f), alt = f.kunde_name ? ' ' + f.kunde_name : '';
     if (du) return 'Hallo' + (p ? ' ' + p.vor : alt) + ',';
-    if (p && p.anrede) return 'Guten Tag ' + p.anrede + ' ' + p.nach + ',';
     return 'Guten Tag' + (p ? ' ' + p.vor + ' ' + p.nach : alt) + ',';
   }
   function einladung(f, du) {
@@ -414,7 +413,7 @@
     box.appendChild(feld); box.appendChild(el('div', { cls: 'row' }, [kopierK, wa])); box.appendChild(status);
     zeigeFelder(); neu();
     // Für die Anrede ("Hallo Ramona," / "Guten Tag Frau Pfaff,") den Namen aus dem Fahrzeugschein holen, falls noch nicht gelesen
-    if (!(f.daten && f.daten.halter && f.daten.halter.name)) portalRuf({ aktion: 'halter', fall_id: f.id }).then(function (j) {
+    if (!(f.daten && f.daten.halter && f.daten.halter.name)) halterHolen(f).then(function (j) {
       if (j && j.halter) { f.daten = f.daten || {}; f.daten.halter = j.halter; if (!feld.dataset.geaendert) neu(); }
     }, function () {});
     unterlagen = gaUnterlagen(f, feld, wa, neu); box.appendChild(unterlagen);
@@ -831,6 +830,19 @@
     return { art: 'anders', soll: halterName(h), ist: ist };
   }
   var halterVersucht = {};
+  /* Halter aus dem Fahrzeugschein lesen lassen. Das Bild wird hier verkleinert mitgeschickt:
+     manche Fahrzeugscheine liegen als große PNG im Speicher, die könnte die Prüfung sonst nicht lesen. */
+  function halterHolen(f) {
+    return db.from('dateien').select('art, name, pfad').eq('fall_id', f.id).then(function (r) {
+      var ds = (r && r.data) || [];
+      var d = ds.filter(function (x) { return x.art === 'schein_vorn'; })[0] || ds.filter(function (x) { return x.art === 'foto' && /Fahrzeugschein (vorn|Vorderseite)/i.test(x.name); })[0];
+      if (!d) return { ok: true, halter: null };
+      return db.storage.from('faelle').download(d.pfad).then(function (x) {
+        if (x.error) throw x.error;
+        return bildKlein64(x.data, 1800);
+      }).then(function (b64) { return portalRuf({ aktion: 'halter', fall_id: f.id, bild: b64 }); }, function () { return portalRuf({ aktion: 'halter', fall_id: f.id }); });
+    });
+  }
   function namenPruefen() {
     var offen = faelle.filter(function (f) {
       return f.status !== 'abgeschlossen' && !f.abgeschlossen_am && (f.fragebogen_am || f.fotos_am) && !(f.daten.halter && f.daten.halter.name) && !halterVersucht[f.id];
@@ -838,7 +850,7 @@
     var kette = Promise.resolve();
     offen.forEach(function (f) {
       halterVersucht[f.id] = true;
-      kette = kette.then(function () { return portalRuf({ aktion: 'halter', fall_id: f.id }); }).then(function (j) { if (j && j.halter) f.daten.halter = j.halter; }, function () {});
+      kette = kette.then(function () { return halterHolen(f); }).then(function (j) { if (j && j.halter) f.daten.halter = j.halter; }, function () {});
     });
     kette.then(function () {
       var korrektur = faelle.filter(function (f) { var v = nameVergleich(f); return v && v.art === 'tippfehler' && !(f.name_korr && f.name_korr.abgelehnt); });
@@ -1267,7 +1279,7 @@
       if (besText(f)) dir.file('Unterlagen/Besonderheiten.txt', besText(f));
       // Vor- und Nachname des Halters aus dem Fahrzeugschein holen (einmal gelesen, danach gemerkt)
       var kette = (f.daten && f.daten.halter && f.daten.halter.name) ? Promise.resolve() :
-        portalRuf({ aktion: 'halter', fall_id: f.id }).then(function (j) { if (j && j.halter) { f.daten = f.daten || {}; f.daten.halter = j.halter; } }, function () {});
+        halterHolen(f).then(function (j) { if (j && j.halter) { f.daten = f.daten || {}; f.daten.halter = j.halter; } }, function () {});
       // Dateien laden: sechs gleichzeitig; beim zweiten Mal für denselben Fall aus dem Zwischenspeicher
       var schluessel = r.data.map(function (d) { return d.pfad; }).join('|'), cache = paketCache[f.id] && paketCache[f.id].schluessel === schluessel ? paketCache[f.id].blobs : {};
       var blobs = new Array(r.data.length), naechster = 0;
