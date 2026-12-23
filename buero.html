@@ -129,6 +129,11 @@
   .kbild:hover img, .kbild:hover .pdfmarke { border-color:#9a7b4f; }
   .kbild .bildname { font-size:12px; line-height:1.3; color:var(--muted, #6b6b6b); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .uebersicht .hochladen { margin-top:14px; }
+  .kfoto { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .kfoto .kbild .bildname { display:none; }
+  .katwahl { font-size:12px; padding:3px 4px; min-height:30px; border-radius:6px; width:100%; }
+  .fotoweg { font-size:12px; padding:2px 6px; min-height:26px; background:none; border:1px solid var(--line, #ddd); border-radius:6px; color:#a3281f; }
+  .speichernleiste { position:sticky; top:0; z-index:5; background:var(--surface, #fff); padding:8px 0; }
   @media (max-width:520px) { .raster { grid-template-columns:repeat(3, 1fr); gap:6px; } }
 </style>
 </head>
@@ -475,19 +480,36 @@
     function bewLaden() {
       portalRuf({ aktion: 'bewertungsFotos', fall_id: f.id }).then(function (j) {
         if (!j || !j.ok || !j.fotos || !j.fotos.length) return;
-        bewFotos = j.fotos.map(function (p) { return { name: p.name, pfad: p.pfad, kennzeichen: p.kennzeichen, an: false, datei: null, url: '' }; });
+        bewFotos = j.fotos.map(function (p) { return { name: p.name, pfad: p.pfad, kennzeichen: p.kennzeichen, gross: !!p.gross, an: false, datei: null, url: '' }; });
         // Vorauswahl: ein Übersichtsfoto und ein Detailfoto ohne Kennzeichen, sonst zwei Detailfotos
-        var frei = bewFotos.filter(function (p) { return p.kennzeichen === false; });
-        var u = frei.filter(function (p) { return /^(\d+\s+)?(Uebersicht|Übersicht)/i.test(p.name); })[0], d = frei.filter(function (p) { return /^(\d+\s+)?Detail/i.test(p.name); });
-        (u ? [u, d[0]] : d.slice(0, 2)).forEach(function (p) { if (p) p.an = true; });
-        bewZeichne(); bewZaehlen();
+        function vorauswahl() {
+          bewFotos.forEach(function (p) { p.an = false; });
+          var frei = bewFotos.filter(function (p) { return p.kennzeichen === false; });
+          var u = frei.filter(function (p) { return /^(\d+\s+)?(Uebersicht|Übersicht)/i.test(p.name); })[0], d = frei.filter(function (p) { return /^(\d+\s+)?Detail/i.test(p.name); });
+          (u ? [u, d[0]] : d.slice(0, 2)).forEach(function (p) { if (p) p.an = true; });
+        }
+        vorauswahl(); bewZeichne(); bewZaehlen();
+        var bilder = {};
         return Promise.all(bewFotos.map(function (p) {
           return db.storage.from('faelle').download(p.pfad).then(function (x) {
             if (x.error) return;
             try { p.datei = new File([x.data], 'Schaden ' + p.name.replace(/\.[a-z]+$/i, '') + '.jpg', { type: 'image/jpeg' }); } catch (e) { p.datei = x.data; }
             p.url = URL.createObjectURL(x.data);
+            // zu große Fotos hier verkleinern und zur Kennzeichen-Prüfung mitschicken
+            if (p.gross) return bildKlein64(x.data, 1400).then(function (b64) { bilder[p.pfad] = b64; }, function () {});
           });
-        })).then(function () { bewZeichne(); knoepfe(); });
+        })).then(function () {
+          bewZeichne(); knoepfe();
+          if (!Object.keys(bilder).length) return;
+          return portalRuf({ aktion: 'bewertungsFotos', fall_id: f.id, bilder: bilder }).then(function (j2) {
+            if (!j2 || !j2.ok || !j2.fotos) return;
+            var kz = {}; j2.fotos.forEach(function (x) { kz[x.pfad] = x.kennzeichen; });
+            var geaendert = bewFotos.some(function (p) { return p.an; }) ? false : true;
+            bewFotos.forEach(function (p) { if (p.pfad in kz) { p.kennzeichen = kz[p.pfad]; p.gross = false; } });
+            if (geaendert || !bewFotos.some(function (p) { return p.an && p.kennzeichen === false; })) vorauswahl();
+            bewZeichne(); bewZaehlen(); knoepfe();
+          });
+        });
       }).catch(function () {});
     }
     function zeichne() {
@@ -653,6 +675,15 @@
       (du ? 'Der Link gilt ' + LINK_TAGE + ' Tage, speichere die Datei also am besten gleich.' : 'Der Link gilt ' + LINK_TAGE + ' Tage, speichern Sie die Datei also am besten gleich.');
     return /Alles steht in einer Datei[^\n]*(\n[^\n]*https?:\/\/[^\n]*\n[^\n]*)?/.test(t) ? t.replace(/Alles steht in einer Datei[^\n]*(\nhttps?:\/\/[^\n]*\n[^\n]*)?/, satz) : t + '\n\n' + satz;
   }
+  var KAT_LISTE = [['vl', 'Vorn links'], ['hr', 'Hinten rechts'], ['vr', 'Vorn rechts'], ['hl', 'Hinten links'],
+    ['ueb', 'Übersicht Schaden'], ['det', 'Detail Schaden'], ['rs', 'Reifen/Felge Schaden'], ['rad', 'Rad'], ['reif', 'Reifenbeschriftung'],
+    ['inn', 'Innenraum'], ['lau', 'Tacho/km'], ['vor', 'Vorschaden'], ['fsv', 'Schein vorn'], ['fsr', 'Schein hinten'], ['unklar', 'Weitere']];
+  var KAT_DATEI = { vl: 'Gesamtansicht vorn links', hr: 'Gesamtansicht hinten rechts', vr: 'Gesamtansicht vorn rechts', hl: 'Gesamtansicht hinten links', ueb: 'Uebersicht Schaden', det: 'Detail Schaden', rs: 'Schaden Reifen Felge', rad: 'Felge und Reifen', reif: 'Reifenbeschriftung', inn: 'Innenraum vorn links', lau: 'Laufleistung', vor: 'Vorschaden', fsv: 'Fahrzeugschein Vorderseite', fsr: 'Fahrzeugschein Rueckseite', unklar: 'Weitere Fotos' };
+  function katAusName(n) {
+    var t = String(n).replace(/\.[a-z]+$/i, '').replace(/^\d+\s+/, '').replace(/\s+\d+$/, '');
+    for (var k in KAT_DATEI) if (KAT_DATEI[k] === t) return k;
+    return /Uebersicht/i.test(t) ? 'ueb' : /Detail/i.test(t) ? 'det' : /Fahrzeugschein (vorn|Vorderseite)/i.test(t) ? 'fsv' : /Fahrzeugschein/i.test(t) ? 'fsr' : 'unklar';
+  }
   function istBild(n) { return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(n); }
   function kurzName(n) { return String(n).replace(/\.[a-z0-9]+$/i, '').replace(/^\d+\s+/, '').replace(/Uebersicht/g, 'Übersicht'); }
 
@@ -672,7 +703,7 @@
         var k = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
         var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        c.toBlob(function (b) { ok(b); }, 'image/jpeg', 0.88);
+        c.toBlob(function (b) { c.width = c.height = 0; ok(b); }, 'image/jpeg', 0.88);   // Speicher gleich freigeben (iPhone hat wenig Bildspeicher)
       };
       img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
       img.src = url;
@@ -681,23 +712,33 @@
   function fotosHochladen(f, liste, meldung) {
     var d = new Date(), z = function (x) { return (x < 10 ? '0' : '') + x; };
     var stempel = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + '-' + z(d.getMinutes());
-    var ok = 0, kaputt = [], kette = Promise.resolve();
-    liste.forEach(function (datei, i) {
-      kette = kette.then(function () {
-        meldung.className = 'small'; meldung.textContent = 'Foto ' + (i + 1) + ' von ' + liste.length + ' wird hochgeladen …';
-        return alsJpeg(datei).then(function (blob) {
-          if (!blob) { kaputt.push(datei.name); return; }
-          var name = 'Nachtrag ' + stempel + ' ' + z(i + 1) + '.jpg', pfad = f.id + '/Originalfotos/' + name;
-          function hoch(versuch) {
-            return db.storage.from('faelle').upload(pfad, blob, { contentType: 'image/jpeg', upsert: true }).then(function (r) {
-              if (r.error) throw r.error;
-              return db.from('dateien').insert({ fall_id: f.id, art: 'foto', name: name, pfad: pfad }).then(function (x) { if (x.error && !/duplicate/i.test(x.error.message || '')) throw x.error; });
-            }).catch(function (e) { if (versuch < 2) return hoch(versuch + 1); throw e; });
-          }
-          return hoch(0).then(function () { ok++; }, function () { kaputt.push(datei.name); });
-        });
+    // drei Fotos gleichzeitig; jedes wird verkleinert, bei Bedarf bis zu dreimal versucht
+    var ok = 0, kaputt = [], fertigZahl = 0, naechstes = 0;
+    meldung.className = 'small'; meldung.textContent = 'Fotos werden hochgeladen … 0 von ' + liste.length + '. Bitte die Seite offen lassen.';
+    function eins(datei, i) {
+      return alsJpeg(datei).then(function (blob) {
+        // nicht umrechenbar, aber JPEG/PNG: dann das Original nehmen
+        if (!blob && /^image\/(jpeg|png)$/.test(datei.type || '') && datei.size < 15e6) blob = datei;
+        if (!blob) { kaputt.push(datei.name); return; }
+        var endung = blob === datei && /png/.test(datei.type) ? '.png' : '.jpg';
+        var name = 'Nachtrag ' + stempel + ' ' + z(i + 1) + endung, pfad = f.id + '/Originalfotos/' + name;
+        function hoch(versuch) {
+          return db.storage.from('faelle').upload(pfad, blob, { contentType: blob.type || 'image/jpeg', upsert: true }).then(function (r) {
+            if (r.error) throw r.error;
+            return db.from('dateien').insert({ fall_id: f.id, art: 'foto', name: name, pfad: pfad }).then(function (x) { if (x.error && !/duplicate/i.test(x.error.message || '')) throw x.error; });
+          }).catch(function (e) { if (versuch < 2) return hoch(versuch + 1); throw e; });
+        }
+        return hoch(0).then(function () { ok++; }, function () { kaputt.push(datei.name); });
+      }).then(function () {
+        fertigZahl++; meldung.textContent = 'Fotos werden hochgeladen … ' + fertigZahl + ' von ' + liste.length + '. Bitte die Seite offen lassen.';
       });
-    });
+    }
+    function arbeiter() {
+      if (naechstes >= liste.length) return Promise.resolve();
+      var i = naechstes++;
+      return eins(liste[i], i).then(arbeiter);
+    }
+    var kette = Promise.all([arbeiter(), arbeiter(), arbeiter()]);
     return kette.then(function () {
       if (ok && !f.fotos_am) {
         var jetzt = new Date().toISOString();
@@ -741,7 +782,7 @@
         var k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        ok(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+        var d64 = c.toDataURL('image/jpeg', 0.8).split(',')[1]; c.width = c.height = 0; ok(d64);
       };
       img.onerror = function () { URL.revokeObjectURL(url); nein(new Error('Bild nicht lesbar')); };
       img.src = url;
@@ -781,6 +822,7 @@
         ['Fotos', ds.filter(istFoto)],
         ['Gutachten', ds.filter(function (d) { return /^ga_/.test(d.art); })]
       ];
+      var aenderung = {};
       return signiere(ds.map(function (d) { return d.pfad; })).then(function (urls) {
         var u = {}; ds.forEach(function (d, i) { u[d.pfad] = urls[i]; });
         box.textContent = '';
@@ -794,11 +836,37 @@
             var a = el('a', { cls: 'kbild', href: u[d.pfad] || '#', target: '_blank', rel: 'noopener', title: d.name });
             if (istBild(d.name) && u[d.pfad]) a.appendChild(el('img', { src: u[d.pfad], alt: kurzName(d.name), loading: 'lazy', decoding: 'async' }));
             else a.appendChild(el('span', { cls: 'pdfmarke', text: /\.pdf$/i.test(d.name) ? 'PDF' : 'Datei' }));
-            a.appendChild(el('span', { cls: 'bildname', text: kurzName(d.name) }));
-            raster.appendChild(a);
+            if (d.art !== 'foto') { a.appendChild(el('span', { cls: 'bildname', text: kurzName(d.name) })); raster.appendChild(a); return; }
+            // Fotos: Zuordnung von Hand ändern oder Foto entfernen
+            var wahl = el('select', { cls: 'katwahl', 'aria-label': 'Was zeigt das Foto?' });
+            var jetzt = katAusName(d.name);
+            KAT_LISTE.forEach(function (k) { var o = el('option', { value: k[0], text: k[1] }); if (k[0] === jetzt) o.selected = true; wahl.appendChild(o); });
+            wahl.addEventListener('change', function () { aenderung[d.pfad] = wahl.value; speichernLeiste.hidden = false; });
+            var weg = el('button', { type: 'button', cls: 'fotoweg', text: 'Entfernen', on: { click: function () {
+              if (!weg.dataset.sicher) { weg.dataset.sicher = '1'; weg.textContent = 'Wirklich entfernen?'; return; }
+              weg.disabled = true;
+              db.storage.from('faelle').remove([d.pfad]).then(function (x) {
+                if (x.error) throw x.error;
+                return db.from('dateien').delete().eq('fall_id', f.id).eq('pfad', d.pfad);
+              }).then(function () { uebersichtFuelle(f, box, { text: 'Foto entfernt.' }); }, function () { weg.disabled = false; weg.textContent = 'Hat nicht geklappt'; });
+            } } });
+            raster.appendChild(el('div', { cls: 'kfoto' }, [a, wahl, weg]));
           });
           box.appendChild(raster);
         });
+        var speichernLeiste = el('div', { cls: 'row speichernleiste' }); speichernLeiste.hidden = true;
+        var speichernK = el('button', { type: 'button', cls: 'primary', text: 'Zuordnung speichern', on: { click: function () {
+          speichernK.disabled = true; speichernK.textContent = 'Wird gespeichert …';
+          var fotos = ds.filter(function (d) { return d.art === 'foto'; });
+          var zuordnung = fotos.map(function (d) { return { id: d.pfad, kat: aenderung[d.pfad] || katAusName(d.name) }; });
+          portalRuf({ aktion: 'sortieren', fall_id: f.id, zuordnung: zuordnung, anwenden: true }).then(function (j) {
+            urlCache = {}; paketCache[f.id] = null;
+            uebersichtFuelle(f, box, j && j.ok ? { text: 'Zuordnung gespeichert, die Fotos sind neu benannt.' } : { text: 'Das Speichern hat nicht geklappt.', fehler: true });
+          }, function () { speichernK.disabled = false; speichernK.textContent = 'Zuordnung speichern'; });
+        } } });
+        speichernLeiste.appendChild(speichernK);
+        speichernLeiste.appendChild(el('button', { type: 'button', text: 'Verwerfen', on: { click: function () { uebersichtFuelle(f, box); } } }));
+        box.insertBefore(speichernLeiste, box.firstChild);
         box.appendChild(hochladenTeil(f, function (e) { uebersichtFuelle(f, box, e); }));
         box.appendChild(el('p', { cls: 'small muted', text: 'Neue Fotos kommen zu den Originalfotos und sind ab dann im Paket und in der Unfallmappe.' }));
       });
@@ -1160,7 +1228,8 @@
         var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        c.toBlob(function (b) { if (!b) { fehl(new Error('Bild')); return; } b.arrayBuffer().then(function (a) { ok({ bytes: new Uint8Array(a), w: c.width, h: c.height }); }, fehl); }, 'image/jpeg', q);
+        var bw = c.width, bh = c.height;
+        c.toBlob(function (b) { c.width = c.height = 0; if (!b) { fehl(new Error('Bild')); return; } b.arrayBuffer().then(function (a) { ok({ bytes: new Uint8Array(a), w: bw, h: bh }); }, fehl); }, 'image/jpeg', q);
       };
       img.onerror = function () { URL.revokeObjectURL(url); fehl(new Error('Bild nicht lesbar')); };
       img.src = url;
